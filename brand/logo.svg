@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 72" fill="none">
+  <rect x="4" y="6" width="60" height="60" rx="18" fill="#1D1C19" stroke="#4B3B25"/>
+  <rect x="12" y="14" width="22" height="22" rx="7" fill="#2D2922" stroke="#EBAA4E" stroke-width="2"/>
+  <rect x="35" y="31" width="22" height="22" rx="7" fill="#2D2922" stroke="#EBAA4E" stroke-width="2"/>
+  <path d="M21 25h4m19 13h4M31 46a16 16 0 0 0 21-8M38 24a16 16 0 0 0-21 8" stroke="#72C797" stroke-width="2" stroke-linecap="round"/>
+  <path d="m45 36 6-1-2 6M22 31l-6 1 2-6" stroke="#72C797" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="78" y="34" fill="#F3EEE6" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="22" font-weight="700" letter-spacing="-.5">Macros in Sync</text>
+  <text x="79" y="53" fill="#B9A786" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10" font-weight="600" letter-spacing="1.5">YOUR AUTOMATION DESK</text>
+</svg>
