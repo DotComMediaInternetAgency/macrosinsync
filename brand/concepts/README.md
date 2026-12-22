@@ -1,30 +1,23 @@
-# Keyboard-First Logo Concepts
+# Keyboard Macro Icon Concepts
 
-Each direction puts keyboard keycaps at the center, with shortcut and sync marks around them. All concepts use warm charcoal, amber, mint, and ivory. `keycap-concepts.png` is the generated exploration board; the concept folders contain transparent PNG artwork and platform exports.
+This set uses PNG artwork only. The three app-icon images were generated as distinct, restrained keyboard-first concepts. Each folder also contains the same PNG as `logo.png` and `symbol.png`, plus ICO/ICNS app exports and tray PNG sizes from 16 to 64 px.
 
-## 01 · Key Pair
+## Keycap Monogram
 
-Two keycaps carry a macro trigger and a run/play action. A pair of curved arrows joins them to suggest a shortcut becoming a repeatable action and syncing across devices. This is the current in-app mark.
+One tactile keycap carries an abstract macro-loop legend, with a small amber binding indicator. The single silhouette is intended to remain recognizable at small sizes.
 
-![Key Pair app icon](key-pair/app-icon.png)
+![Keycap Monogram concept](keycap-monogram/app-icon.png)
 
-## 02 · Modifier Orbit
+## Shortcut Grid
 
-A prominent modifier keycap sits inside an orbit of shortcut nodes. This direction speaks directly to keyboard combinations and global binds.
+Four aligned keycaps form a keyboard chord. The amber key marks the macro action, while the small connector between keys suggests a composed shortcut.
 
-![Modifier Orbit app icon](modifier-orbit/app-icon.png)
+![Shortcut Grid concept](shortcut-grid/app-icon.png)
 
-## 03 · Shortcut Cluster
+## Macro Sequence
 
-Three coordinated keycaps form a compact keyboard cluster, wrapped by a sync cycle. This direction feels more like a macro library and supports a broader keycap family.
+Three keycaps step upward in order, from a modifier through an action to a run key. This direction emphasizes a macro as a sequence of keyboard actions.
 
-![Shortcut Cluster app icon](shortcut-cluster/app-icon.png)
+![Macro Sequence concept](macro-sequence/app-icon.png)
 
-## Files in each concept folder
-
-- `logo.png` is a 1320 × 276 transparent wordmark; `symbol.png` is a 512 × 512 transparent symbol.
-- `app-icon.png`, `app-icon.ico`, and `app-icon.icns` are platform app icon exports.
-- `tray-color.png` and `tray-template.png` are 64 × 64 tray sources, with PNG sizes from 16 to 64 px and a Windows ICO.
-- `app-icon.iconset/` contains the macOS iconset PNGs.
-
-Key Pair exports are copied to `src-tauri/icons/` and selected in Tauri bundle metadata. Tray files are ready for native menu-bar/system-tray integration; the app does not register a tray yet.
+Keycap Monogram is selected in the current UI and Tauri bundle metadata. Tray artwork is available as PNG/ICO; native tray registration remains separate work.

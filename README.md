@@ -30,7 +30,7 @@ Macros in Sync is a Tauri desktop application for macOS and Windows. Its first i
 
 `src/` contains the shared React interface. `src-tauri/` contains the Rust desktop shell, macro data model, local storage, provider discovery, and native plugin boundary. `docs/` is the product and engineering contract. Keep UI claims aligned with implemented native behavior.
 
-Three keyboard-first logo and icon directions, including macOS/Windows app icons and tray artwork, are in [`brand/concepts/`](brand/concepts/README.md). The **Key Pair** concept is connected to the current app shell and Tauri bundle metadata.
+Three professionally generated keyboard-first PNG icon directions, including macOS/Windows app icons and tray artwork, are in [`brand/concepts/`](brand/concepts/README.md). **Keycap Monogram** is connected to the current app shell and Tauri bundle metadata.
 
 ## Permissions and operation boundary
 
