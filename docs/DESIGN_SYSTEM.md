@@ -23,4 +23,4 @@ Use semantic buttons and labels, visible keyboard focus, readable contrast, redu
 
 ## Brand and asset direction
 
-Three keyboard-first concepts are in [`../brand/concepts/`](../brand/concepts/README.md): Key Pair, Modifier Orbit, and Shortcut Cluster. Key Pair is currently selected in the UI and Tauri bundle metadata. Each has vector artwork and macOS/Windows app icon and tray variants. Keep assets local and offline-safe. Tray artwork exists, while tray registration in the app remains future work.
+Three keyboard-first PNG concepts are in [`../brand/concepts/`](../brand/concepts/README.md): Key Pair, Modifier Orbit, and Shortcut Cluster. Key Pair is currently selected in the UI and Tauri bundle metadata. Each has transparent wordmark and symbol PNGs, plus macOS/Windows app icon and tray variants. Keep assets local and offline-safe. Tray artwork exists, while tray registration in the app remains future work.

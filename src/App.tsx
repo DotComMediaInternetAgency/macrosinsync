@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Cloud, Command, Download, FolderOpen, Library, Monitor, Play, Plus, Search, Settings2, Share2, ShieldCheck, Trash2, Upload, X } from "lucide-react";
-import logoMark from "../brand/logo-mark.svg";
+import logoMark from "../brand/logo-mark.png";
 
 type Action = { kind: "type_text"; text: string } | { kind: "key_press"; key: string } | { kind: "delay"; milliseconds: number } | { kind: "window_action"; action: "maximize" | "restore" | "move_next_monitor" };
 type Macro = { id: string; name: string; description: string; hotkey: string; actions: Action[]; tags: string[] };

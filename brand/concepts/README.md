@@ -1,6 +1,6 @@
 # Keyboard-First Logo Concepts
 
-Each direction puts keyboard keycaps at the center, with shortcut and sync marks around them. All concepts use warm charcoal, amber, mint, and ivory. `keycap-concepts.png` is the generated exploration board; the concept folders contain clean editable SVG artwork and platform exports.
+Each direction puts keyboard keycaps at the center, with shortcut and sync marks around them. All concepts use warm charcoal, amber, mint, and ivory. `keycap-concepts.png` is the generated exploration board; the concept folders contain transparent PNG artwork and platform exports.
 
 ## 01 · Key Pair
 
@@ -22,9 +22,9 @@ Three coordinated keycaps form a compact keyboard cluster, wrapped by a sync cyc
 
 ## Files in each concept folder
 
-- `logo.svg`, `symbol.svg`, and `app-icon.svg` are editable vector sources.
-- `app-icon.png`, `app-icon.ico`, and `app-icon.icns` are generated app icon exports.
-- `tray-color.svg` and `tray-template.svg` are tray sources, with PNG sizes from 16 to 64 px and a Windows ICO.
-- `app-icon.iconset/` contains the macOS iconset source.
+- `logo.png` is a 1320 × 276 transparent wordmark; `symbol.png` is a 512 × 512 transparent symbol.
+- `app-icon.png`, `app-icon.ico`, and `app-icon.icns` are platform app icon exports.
+- `tray-color.png` and `tray-template.png` are 64 × 64 tray sources, with PNG sizes from 16 to 64 px and a Windows ICO.
+- `app-icon.iconset/` contains the macOS iconset PNGs.
 
 Key Pair exports are copied to `src-tauri/icons/` and selected in Tauri bundle metadata. Tray files are ready for native menu-bar/system-tray integration; the app does not register a tray yet.
