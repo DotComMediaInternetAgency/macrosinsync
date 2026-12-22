@@ -23,4 +23,4 @@ Use semantic buttons and labels, visible keyboard focus, readable contrast, redu
 
 ## Brand and asset direction
 
-Three initial concepts are in [`../brand/concepts/`](../brand/concepts/README.md): Keyloop, Macro Orbit, and Sync Stack. Keyloop is currently selected in the UI and Tauri bundle metadata. Each has vector artwork and macOS/Windows app icon and tray variants. Keep assets local and offline-safe. Tray artwork exists, while tray registration in the app remains future work.
+Three keyboard-first concepts are in [`../brand/concepts/`](../brand/concepts/README.md): Key Pair, Modifier Orbit, and Shortcut Cluster. Key Pair is currently selected in the UI and Tauri bundle metadata. Each has vector artwork and macOS/Windows app icon and tray variants. Keep assets local and offline-safe. Tray artwork exists, while tray registration in the app remains future work.

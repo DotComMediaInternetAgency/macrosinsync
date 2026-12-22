@@ -1,19 +1,30 @@
-# Macros in Sync Logo Concepts
+# Keyboard-First Logo Concepts
 
-All concepts use the same warm charcoal, amber, and mint palette. SVG is the editable source. Each direction includes a wordmark, app-icon artwork, colored tray artwork, and a monochrome macOS template. Raster assets are generated from these sources for review and platform packaging.
+Each direction puts keyboard keycaps at the center, with shortcut and sync marks around them. All concepts use warm charcoal, amber, mint, and ivory. `keycap-concepts.png` is the generated exploration board; the concept folders contain clean editable SVG artwork and platform exports.
 
-## 01 · Keyloop
+## 01 · Key Pair
 
-Two keycaps pass a continuous loop. This direction puts keyboard macros first and sync second. It is the current in-app working mark.
+Two keycaps carry a macro trigger and a run/play action. A pair of curved arrows joins them to suggest a shortcut becoming a repeatable action and syncing across devices. This is the current in-app mark.
 
-## 02 · Macro Orbit
+![Key Pair app icon](key-pair/app-icon.png)
 
-A compact action list sits inside an orbit loop. This direction emphasizes repeatable workflows and cross-device continuity.
+## 02 · Modifier Orbit
 
-## 03 · Sync Stack
+A prominent modifier keycap sits inside an orbit of shortcut nodes. This direction speaks directly to keyboard combinations and global binds.
 
-An ordered macro card sits inside a sync cycle. This direction reads clearly as a library of reusable actions.
+![Modifier Orbit app icon](modifier-orbit/app-icon.png)
 
-## Exported assets
+## 03 · Shortcut Cluster
 
-Each concept folder contains `logo.svg`, `symbol.svg`, `app-icon.svg`, and tray SVG sources. Generated PNG, ICNS, and ICO files use the same artwork. Tray files are artwork only; registering them in the native menu bar/system tray remains a platform integration task.
+Three coordinated keycaps form a compact keyboard cluster, wrapped by a sync cycle. This direction feels more like a macro library and supports a broader keycap family.
+
+![Shortcut Cluster app icon](shortcut-cluster/app-icon.png)
+
+## Files in each concept folder
+
+- `logo.svg`, `symbol.svg`, and `app-icon.svg` are editable vector sources.
+- `app-icon.png`, `app-icon.ico`, and `app-icon.icns` are generated app icon exports.
+- `tray-color.svg` and `tray-template.svg` are tray sources, with PNG sizes from 16 to 64 px and a Windows ICO.
+- `app-icon.iconset/` contains the macOS iconset source.
+
+Key Pair exports are copied to `src-tauri/icons/` and selected in Tauri bundle metadata. Tray files are ready for native menu-bar/system-tray integration; the app does not register a tray yet.
