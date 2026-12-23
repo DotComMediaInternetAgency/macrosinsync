@@ -2,31 +2,40 @@
 
 ## File shape
 
-Libraries are JSON objects with a stable ID, name, and list of macros. Each macro has a stable ID, display name, description, shortcut string, tags, and ordered actions. The current Rust structs are the first draft and do not yet include a schema version; add `schema_version` before relying on long-lived shared files.
+Libraries are versioned JSON objects (`schema_version: 1`) with a stable ID, display name, optional author/version/timestamp metadata, source (`"local"` or `"imported"`), and list of macros. Early draft files without `schema_version` are accepted on load and default to version `1`.
 
 ```json
 {
-  "id": "personal-workflow",
-  "name": "Workflows",
+  "schema_version": 1,
+  "id": "starter",
+  "name": "Getting started",
+  "author": "Macros in Sync",
+  "version": "1.0.0",
+  "updated_at_ms": 1766440000000,
   "source": "local",
-  "macros": [{
-    "id": "focus-session",
-    "name": "Focus session",
-    "description": "A small writing setup.",
-    "hotkey": "Ctrl+Alt+F",
-    "tags": ["focus"],
-    "actions": [{ "kind": "type_text", "text": "Ready to focus" }]
-  }]
+  "macros": [
+    {
+      "id": "focus",
+      "name": "Focus session",
+      "description": "Type a short focus check-in line at the current cursor.",
+      "hotkey": "Ctrl+Alt+F",
+      "tags": ["workflow", "focus"],
+      "actions": [
+        { "kind": "type_text", "text": "Focus mode is ready." }
+      ]
+    }
+  ]
 }
 ```
 
 ## Action types
 
-- `type_text`: type a bounded UTF-8 string using the native input adapter.
-- `key_press`: currently presses the first Unicode character of the supplied string. Named keys and modifier combinations need a defined parser before they are offered in the editor. The current UI action builder only creates `type_text` steps.
-- `delay`: pause for a bounded number of milliseconds.
-- `window_action`: reserved for `maximize`, `restore`, and `move_next_monitor`; unavailable until native window adapters are implemented.
+- `type_text`: types a non-empty UTF-8 string (up to `4096` bytes) via the platform adapter (`CGEvent` chunked Unicode + Return on macOS; `SendInput` `KEYEVENTF_UNICODE` + `VK_RETURN` on Windows).
+- `key_press`: parses and injects a single key or modifier chord (`Ctrl`, `Shift`, `Alt`/`Option`, `Cmd`/`Win`/`CmdOrCtrl` + letters, digits, `F1`–`F12`, `Return`/`Enter`, `Tab`, `Escape`, `Space`, `Backspace`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, arrow keys, and common punctuation).
+- `delay`: pauses sequentially for `1`–`30,000` ms (`120,000` ms max combined delay per macro).
+- `window_action`: dispatches `"maximize"`, `"restore"`, or `"move_next_monitor"` through the native macOS/Windows platform adapter.
 
-## Compatibility rules
+## Validation & compatibility rules
 
-Add an explicit schema version, migration functions, size limits, and unknown-action handling before publishing a stable format. Import must validate each field, preserve the original file, and show unsupported actions before execution. Never silently drop actions during a migration.
+- Import size is capped at `1,048,576` bytes (`1 MB`) and `64` actions per macro.
+- Files with a `schema_version > 1`, duplicate/empty macro IDs, unsupported action kinds, or malformed JSON are rejected during `inspect_import_file` / `load_libraries_checked` without modifying or overwriting existing files on disk.

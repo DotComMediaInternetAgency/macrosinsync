@@ -20,4 +20,4 @@ Three keycaps step upward in order, from a modifier through an action to a run k
 
 ![Macro Sequence concept](macro-sequence/app-icon.png)
 
-Keycap Monogram is selected in the current UI and Tauri bundle metadata. Tray artwork is available as PNG/ICO; native tray registration remains separate work.
+Keycap Monogram is selected in the current UI and Tauri bundle metadata. It includes `app-icon-dark.png` and `app-icon-light.png`, plus transparent symbol variants: `symbol-on-light.png` is the dark keycap for light surfaces, and `symbol-on-dark.png` is the light keycap for dark surfaces. The dedicated monochrome `menubar-template.png` is provided at 16, 20, 22, 24, 32, 40, 44, 48, and 64 px for macOS menu-bar use. Color symbol PNGs at those sizes and ICOs are provided for Windows trays. The native app uses the monochrome macOS template and the light-on-dark Windows tray symbol. The Tauri bundle config currently selects the dark app icon exports; the light app icon is available artwork for light presentations and future platform-specific packaging. See [`docs/BRAND_GUIDELINES.md`](../../docs/BRAND_GUIDELINES.md) for the asset contract.

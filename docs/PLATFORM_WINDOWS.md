@@ -2,12 +2,16 @@
 
 ## Native responsibilities
 
-The shared Rust core owns macro validation and sequencing. A Windows adapter must own global shortcut registration, keyboard injection, active-window selection, maximize/restore, monitor enumeration, and movement between displays. Surface registration conflicts and permission failures to the user.
+The shared Rust core (`model.rs`, `lib.rs`) owns macro validation, persistence, and sequencing. `src-tauri/src/platform/windows.rs` implements `PlatformDriver` using `windows-sys` (`Win32_UI_Input_KeyboardAndMouse`, `Win32_UI_WindowsAndMessaging`, `Win32_Graphics_Gdi`):
 
-## Provider folders
+- **Permissions & UIPI**: Standard desktop `SendInput`, `RegisterHotKey`, and Win32 window calls are available without a macOS-style Accessibility gate. Target windows running with higher integrity/Administrator elevation are isolated by Windows UIPI; failures from `SetWindowPos` surface an explicit UI error.
+- **Keyboard & text injection**: Uses `SendInput` with `KEYEVENTF_UNICODE` (and `VK_RETURN` for newlines) for `inject_text`, and `MapVirtualKeyW` + `SendInput` (including `KEYEVENTF_EXTENDEDKEY` for navigation and Windows keys) for `inject_key_chord`.
+- **Window & monitor control**: Uses `GetForegroundWindow`, `ShowWindow` (`SW_MAXIMIZE`, `SW_RESTORE`), `EnumDisplayMonitors` + `GetMonitorInfoW` (`rcWork` work areas so taskbars are respected), `MonitorFromWindow`, `GetWindowRect`, and `SetWindowPos` for `maximize`, `restore`, and `move_next_monitor`. Returns explicit errors when no foreground window is active or only one monitor is attached.
 
-Use environment variables when available, then known default locations as suggestions. Let users choose a custom folder and check that it is writable. Cloud provider installation and sign-in are managed by their own clients.
+## Provider folders & tray behavior
+
+Uses `%OneDrive%` when set and standard `%USERPROFILE%` paths (`OneDrive`, `Dropbox`, `Google Drive`, `MEGA`) as suggestions, checks folder writability and running sync processes via native Win32 `CreateToolhelp32Snapshot`, and lets users pick any custom folder. Closing the window hides to the Windows notification area using `brand/concepts/keycap-monogram/symbol-on-dark-32.png` so global hotkeys and folder sync remain active. This is the light mark on a transparent background for contrast on the dark Windows tray surface; see [Brand and Asset Guidelines](BRAND_GUIDELINES.md).
 
 ## Current status
 
-The Tauri shell and shared UI are configured for Windows. Common provider paths are heuristically detected. Native active-window and monitor operations are not implemented. Verify global shortcut and injection behavior with supported Windows versions and security contexts before release.
+The Tauri shell, shared UI, and `windows.rs` adapter are implemented in source. Windows compilation, NSIS/MSI packaging, and runtime verification across Windows 10/11 and UIPI contexts remain externally managed.

@@ -1,40 +1,45 @@
 # Architecture
 
-Macros in Sync is a local-first desktop macro manager for macOS and Windows. The React UI is shared. Rust owns library persistence, validation, macro execution coordination, and OS-facing integrations through Tauri commands and plugins.
+Macros in Sync is a local-first desktop macro manager for macOS and Windows. The React UI is shared. Rust owns library persistence, validation, import inspection, sync-conflict diffing, macro execution coordination, and OS-facing integrations through Tauri commands and platform adapters.
 
 ```mermaid
 flowchart LR
   UI[React desktop UI] <--> IPC[Tauri commands and events]
   IPC <--> Core[Macro model, validation, storage]
   Core --> Hotkey[Global shortcut plugin]
-  Core --> Input[Input adapter]
-  Core --> Window[Window and display adapter]
-  Core <--> Files[Local libraries and optional sync folder]
+  Core --> Platform[PlatformDriver: macOS / Windows]
+  Platform --> Input[CGEvent / SendInput]
+  Platform --> Window[CGDisplay + AX / Win32 Window APIs]
+  Core <--> Files[Local libraries, backups, optional sync folder]
   Files --> Provider[OneDrive / MEGA / Dropbox / Drive client]
-  Community[Future community catalog] -. import/export contract .-> Core
+  Community[File exchange & future catalog] -. inspect-before-import .-> Core
 ```
 
 ## Stack and ownership
 
 | Layer | Ownership |
 | --- | --- |
-| `src/` | Shared React experience, navigation, macro details, settings, and user feedback. |
-| `src-tauri/` | App lifecycle, Tauri IPC, native dialogs, global shortcut integration, and Rust core. |
-| Macro model | Versioned macro and library structures, validation, migration, and action dispatch. |
-| Storage | App data files plus a user-selected provider-managed folder. The provider client handles account authentication and remote transfer. |
-| Platform adapters | Native input, active-window selection, window bounds, monitor layout, and OS permission checks. |
-| Community service (future) | Search, publishing, accounts, moderation, version metadata, and abuse reporting. It is not part of local macro execution. |
+| `src/` | Shared React UI (`Sidebar`, `MacroWorkspace`, `LibrariesView`, `MacroEditorModal`, `CommunityView`, `SettingsView`), CSS tokens, and Tauri IPC bindings. |
+| `src-tauri/src/lib.rs` | App lifecycle, Tauri IPC commands, global shortcut registration/dispatch, atomic writes, and backup/sync orchestration. |
+| `src-tauri/src/model.rs` | Versioned macro and library structs (`schema_version: 1`), action/size/delay validation, collision checks, import inspection, and conflict diffs. |
+| `src-tauri/src/platform/` | Native `PlatformDriver` adapters (`macos.rs` and `windows.rs`) for OS permissions, key/text injection, monitor enumeration, and window control. |
+| Storage | App data `libraries/` + `backups/` + `sync-folder.json`, plus optional user-selected cloud-client folder. Provider clients handle remote transfer and credentials. |
+| Community service (future) | Search, publishing, accounts, moderation, version metadata, and abuse reporting. Not yet built and never allowed to trigger local execution remotely. |
+
+## Brand asset integration
+
+Keycap Monogram is the shared identity. The sidebar uses `brand/logo-mark-dark.png`; native tray asset selection is platform-specific and documented in [Brand Guidelines](BRAND_GUIDELINES.md), [PLATFORM_MACOS.md](PLATFORM_MACOS.md), and [PLATFORM_WINDOWS.md](PLATFORM_WINDOWS.md). The default Tauri bundle icons are configured in `src-tauri/tauri.conf.json` and currently use the dark app icon exports. Artwork in `brand/` is the source for product identity; platform-ready assets under `src-tauri/icons/` are bundle inputs.
 
 ## Execution flow
 
-1. Load and validate local libraries.
-2. Show the user the macro name, shortcut, and action sequence.
-3. Receive an explicit Run request or an enabled registered global shortcut.
-4. Validate action count, text size, delay limits, and supported action types.
-5. Execute sequentially and return an actionable failure to the UI.
+1. Load and validate local libraries (`load_libraries_checked`), surfacing malformed JSON files in `load_issues` without overwriting them.
+2. Show the user the macro name, shortcut, and numbered action sequence.
+3. Receive an explicit Run request or an enabled registered global shortcut (`ShortcutState::Pressed`).
+4. Validate action count, text size, delay bounds, key chords, and OS permission state (`AXIsProcessTrusted` on macOS).
+5. Execute sequentially (`type_text`, `key_press`, `delay`, `window_action`) and return step-indexed actionable errors on failure.
 
-No community or cloud service should be able to execute a macro remotely. Macro actions run on the local machine after a local trigger.
+No community or cloud service can execute a macro remotely. Macro actions run on the local machine after a local trigger.
 
 ## Current implementation boundary
 
-The initial Rust model and UI cover local library data, JSON import/export, text input, key press, bounded delay, provider folder selection with startup/on-demand reads and mirrored writes, and global shortcut assignment with startup registration. Window actions are modeled but return an explicit unavailable error. Provider folders are not watched continuously; conflicting same-ID library edits create a retained “sync copy” for user review. A hosted community catalog is not included.
+Implemented end-to-end in source: local library CRUD, versioned JSON import/export with pre-import inspection, `type_text`, `key_press` (named keys and modifier chords), bounded `delay`, native `window_action` (`maximize`, `restore`, `move_next_monitor`), cloud-folder detection (including running client process & writability) with startup/on-demand/background-watcher mirroring and guided `(sync copy)` conflict resolution, live macOS Accessibility/Input Monitoring status + System Settings links, interactive global shortcut recording, and native system tray integration. A hosted community catalog service remains future work.

@@ -2,12 +2,16 @@
 
 ## Native responsibilities
 
-The shared Rust core owns macro validation and sequencing. A macOS adapter must own global shortcut registration, keyboard injection, active-window selection, maximize/restore, monitor enumeration, window movement, and permission status. Keep Accessibility permission messaging explicit and never claim it is granted without checking the OS.
+The shared Rust core (`model.rs`, `lib.rs`) owns macro validation, persistence, and sequencing. `src-tauri/src/platform/macos.rs` implements `PlatformDriver` for macOS:
 
-## Provider folders
+- **Permissions**: Checks `AXIsProcessTrusted()` (ApplicationServices) for Accessibility and `CGPreflightListenEventAccess()` (CoreGraphics) for Input Monitoring. `request_permission` calls `CGRequestPostEventAccess()` / `CGRequestListenEventAccess()` and opens `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility` (or `Privacy_ListenEvent`). Live permission state is rechecked on window focus and via Settings.
+- **Keyboard & text injection**: Uses `CGEventSource(HIDSystemState)` and `CGEvent::new_keyboard_event` posted to `CGEventTapLocation::HID` (marked with `EVENT_SOURCE_USER_DATA`). `inject_text` chunks strings to <=16 UTF-16 code units per event (respecting CoreGraphics's 20-unit limit) and sends Return key events for newlines. `inject_key_chord` maps USB HID usage IDs and `CGEventFlags` (`Control`, `Shift`, `Alternate`, `Command`).
+- **Window & monitor control**: Enumerates active monitors with `CGDisplay::active_displays()` and `CGDisplay::new(id).bounds()`, and inspects/updates the frontmost window via `System Events` (`AXMinimized`, `position`, `size`) for `maximize`, `restore`, and `move_next_monitor`. Returns explicit errors if Accessibility is denied, no active window exists, or fewer than two displays are connected.
 
-OneDrive, Dropbox, Google Drive, and MEGA folder locations vary by client version and account configuration. Treat discovered paths as suggestions, allow user selection, and verify the path is writable. Do not assume one fixed Google Drive account directory.
+## Provider folders & tray behavior
+
+Detects `~/Library/CloudStorage/*` entries for OneDrive, Dropbox, Google Drive, and MEGA plus fallback home folders (`~/OneDrive`, `~/MEGA`), checks directory writability and running sync-client processes on snapshot refresh, and lets users pick any custom folder. Closing the main window hides to the macOS menu bar using `brand/concepts/keycap-monogram/menubar-template-32.png` with Tauri's templated icon API; the template is monochrome and adapts to the menu bar appearance. Dock reopen (`RunEvent::Reopen`) and tray actions restore via `app.show()` + `unminimize` + `show` + `set_focus`. See [Brand and Asset Guidelines](BRAND_GUIDELINES.md) for the shared icon contract.
 
 ## Current status
 
-The Tauri shell and shared UI are configured for macOS. Provider folder discovery is heuristic. Native active-window and monitor operations are not implemented. Macro text/key input depends on the Enigo adapter and macOS Accessibility permissions; verify exact behavior on supported macOS versions before release.
+The Tauri shell, shared UI, and `macos.rs` adapter are implemented in source. Native build, bundle signing, Accessibility/Automation prompt testing, and runtime verification remain externally managed.

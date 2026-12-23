@@ -25,3 +25,10 @@
 ## Documentation
 
 Any macro format, UI, platform, sync, permission, or community behavior change must update README and the relevant docs. Clearly mark implemented, partial, and planned features.
+
+## Brand consistency
+
+- Treat [BRAND_GUIDELINES.md](BRAND_GUIDELINES.md) as the source of truth for the selected identity, variants, and platform asset use.
+- Use Keycap Monogram consistently across the app UI, application icon, and native tray surfaces. Select symbol variants by background contrast and use the monochrome template for macOS menu-bar items.
+- Keep alternate concepts clearly labeled. Do not present an artwork file as a packaged or runtime-selected asset unless source/configuration actually references it.
+- Update the brand index, README, design system, and affected platform docs when changing brand assets or their runtime selection.

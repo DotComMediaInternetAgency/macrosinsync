@@ -2,25 +2,29 @@
 
 ## Product tone
 
-Macros in Sync should feel like a calm, capable automation desk: warm charcoal surfaces, restrained amber actions, clear labels, and compact controls. Show what a macro will do before asking the user to run it. Avoid a game-like “record and hope” presentation.
+Macros in Sync is designed as a calm, capable automation desk inspired by the tactile keycap artwork in `brand/`: warm matte charcoal surfaces (`#171614`, `#1B1A18`, `#1D1C19`, `#201F1C`), restrained amber primary actions (`#F0AD50`), mint-green live status and step-connector accents (`#71C99A`), tactile `<kbd>` keycap badges, clear labels, and compact controls. Always show what a macro will do before asking the user to run it.
 
 ## Main desktop layout
 
-- **Sidebar:** My Macros, Libraries, Community, and Settings. Show provider sync state near the bottom.
-- **Header:** Current location, local status, and account/avatar affordance only when account features exist.
-- **Macro list:** searchable rows with name, short description, tags, and shortcut.
-- **Details panel:** explicit Run action, shortcut, and numbered readable action sequence.
-- **Create/edit flow:** name, description, action builder, shortcut recorder, and a review summary before saving.
-- **Settings:** detected providers, selected folder, permission state, and import/export controls.
+- **Sidebar:** Keycap Monogram brand mark (`brand/logo-mark-dark.png`), workspace navigation (`My Macros`, `Libraries` with conflict count badge, `Community` with `Preview` pill, `Settings`), and the **Library sync** folder status card at the bottom.
+- **Header:** `Workspace / <Tab>` breadcrumb, live backend status pill (showing permission warnings, offline sync folder alerts, sync conflicts, load issues, or local sync readiness—never faked), OS context badge (`macOS · Local` / `Windows · Local`), and **Guide** button to reopen the onboarding tour.
+- **Onboarding tutorial (`OnboardingModal`):** Automatically shown on first launch (using all three tactile keycap concepts from `brand/concepts/`), guiding users through creating macros, recording shortcuts, granting macOS/Windows OS permissions, configuring cloud folders, and inspecting shared JSON files.
+- **My Macros:** Searchable, tag-filterable macro list with descriptions, tags, and tactile `<kbd>` shortcut badges, paired with a **Macro Details** inspector (`Run macro`, shortcut summary, numbered action sequence with mint step dots, `Runs on this device`, and `Export`).
+- **Libraries & Sync Conflicts:** Library overview cards (`local`, `imported`, and `(sync copy)` conflict cards), `+ New library` / delete controls, and a side-by-side **Sync Conflict Review** panel (`Keep local`, `Promote sync copy`, `Keep both`).
+- **Create / Edit Macro modal:** Name, library selector, description, tags, interactive **Global Shortcut Recorder** (`Escape` to cancel, `Backspace` to clear, live duplicate-shortcut collision warning), step-by-step **Action Builder** (`Type text`, `Press key`, `Wait`, `Window control`), reorder/remove controls, and a pre-save review summary.
+- **Community:** Clear `Preview` notice for future catalog discovery, library export selector, and an **Inspect Before Importing** panel showing author/version/schema metadata, macro steps, shortcut collisions, unsupported actions, and `Imported macros never run automatically`.
+- **Settings:** Cloud folder detection (`OneDrive`, `Dropbox`, `MEGA`, `Google Drive`), custom folder picker, disconnect/sync-now controls, live OS permission status (`macOS Accessibility` & `Input Monitoring`, or `Windows SendInput & Window Control`), recovery actions, and safety invariants.
+
+- **Tactile feedback & motion:** Subtle panel/modal entrance transitions, keycap press feedback, and amber/mint execution pulses while a macro runs, all disabled when `prefers-reduced-motion: reduce` is active.
 
 ## Key states
 
-Design empty, loading, provider-not-found, permission-denied, malformed-file, sync-conflict, and macro-failure states. Never show a connected provider or successful shortcut when no live result confirms it. Community should state when only local file sharing is available.
+The UI surfaces empty library onboarding, browser preview mode, macOS Accessibility permission denied recovery, malformed JSON import/load warnings (preserving original files), sync-conflict resolution, and step-indexed macro execution errors.
 
 ## Accessibility
 
-Use semantic buttons and labels, visible keyboard focus, readable contrast, reduced-motion support, and keyboard-operable dialogs. Hotkey recording must allow Escape to cancel and visibly report duplicate shortcuts.
+Use semantic buttons, `<label>`/`aria-label` attributes, `role="dialog"` / `role="alert"`, visible `2px` amber `:focus-visible` rings, readable contrast, `prefers-reduced-motion` support, and keyboard-operable dialogs. Shortcut recording allows `Escape` to cancel and blocks saving duplicate shortcuts.
 
 ## Brand and asset direction
 
-Three keyboard-first PNG concepts are in [`../brand/concepts/`](../brand/concepts/README.md): Keycap Monogram, Shortcut Grid, and Macro Sequence. Keycap Monogram is selected in the UI and Tauri bundle metadata. Each has PNG artwork plus macOS/Windows app icon and tray variants. Keep assets local and offline-safe. Tray artwork exists, while tray registration in the app remains future work.
+Three keyboard-first PNG concepts are in [`../brand/concepts/`](../brand/concepts/README.md): Keycap Monogram, Shortcut Grid, and Macro Sequence. Keycap Monogram is selected in the UI, onboarding tour, system tray, and Tauri bundle metadata. It includes dark and light app icon artwork, dark/light symbols for contrasting surfaces, and a monochrome macOS menu-bar template. The shared Tauri bundle config currently selects the dark app icon exports. Follow [Brand and Asset Guidelines](BRAND_GUIDELINES.md) for variant selection and maintenance.

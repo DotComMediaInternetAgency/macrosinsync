@@ -2,12 +2,13 @@
 
 ## Execution boundary
 
-Actions run locally after an explicit user trigger. Imported content is data, not a script. Do not add arbitrary shell execution as an enabled-by-default action. Validate action names, lengths, delay bounds, and total execution duration before dispatch.
+Actions run locally only after an explicit user Run click or an enabled registered global shortcut. Imported content is static JSON data, never an executable script, and arbitrary shell command execution is not supported. Every macro is validated against action count (`<= 64`), text size (`<= 4096` bytes), single delay (`<= 30,000` ms), total delay (`<= 120,000` ms), and supported action kinds before saving or execution.
 
 ## Permissions
 
-Global shortcut registration and simulated input may require OS permissions. Explain each permission at the point of use, report current status from the platform adapter, and offer a recoverable path after denial. The current UI does not yet show live permission status. Window management may require separate native APIs and must fail visibly when unavailable.
+- **macOS**: Global input injection and window positioning require Accessibility permission (`AXIsProcessTrusted()`); low-level keyboard listening uses `CGPreflightListenEventAccess()`. The UI reports live backend state (never faking granted status), explains why each permission is needed, and offers direct **Grant Access / Open System Settings** and **Recheck** actions.
+- **Windows**: `SendInput` and `SetWindowPos` are subject to Windows UIPI elevation boundaries; failures return actionable step-indexed errors.
 
 ## Library files and community
 
-Parse JSON with limits, preserve the source file on errors, and write atomically. Do not log typed text or private macro content unnecessarily. A future catalog must authenticate publishing, scan/validate uploads, support takedowns and reports, and avoid presenting unverified uploads as trusted.
+Imports are capped at `1 MB`, inspected via `inspect_import_file` before any file write or shortcut registration, and saved as `source: "imported"`. Malformed JSON files on disk or in imports are preserved untouched and surfaced as actionable errors rather than silently overwritten.

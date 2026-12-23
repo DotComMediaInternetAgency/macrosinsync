@@ -1,41 +1,609 @@
-import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Cloud, Command, Download, FolderOpen, Library, Monitor, Play, Plus, Search, Settings2, Share2, ShieldCheck, Trash2, Upload, X } from "lucide-react";
-import logoMark from "../brand/logo-mark.png";
+import { HelpCircle, Plus, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { CommunityView } from "./components/CommunityView";
+import { LibrariesView } from "./components/LibrariesView";
+import { MacroEditorModal } from "./components/MacroEditorModal";
+import { MacroWorkspace } from "./components/MacroWorkspace";
+import { OnboardingModal } from "./components/OnboardingModal";
+import { SettingsView } from "./components/SettingsView";
+import { Sidebar } from "./components/Sidebar";
+import {
+  Action,
+  ImportPreview,
+  LibraryInfo,
+  MacroDef,
+  MacroRunEvent,
+  NavTab,
+  Snapshot,
+} from "./types";
 
-type Action = { kind: "type_text"; text: string } | { kind: "key_press"; key: string } | { kind: "delay"; milliseconds: number } | { kind: "window_action"; action: "maximize" | "restore" | "move_next_monitor" };
-type Macro = { id: string; name: string; description: string; hotkey: string; actions: Action[]; tags: string[] };
-type LibraryInfo = { id: string; name: string; macros: Macro[]; source: string };
-type Provider = { id: string; label: string; path: string | null; exists: boolean };
-type Snapshot = { libraries: LibraryInfo[]; providers: Provider[]; selected_provider: string | null; sync_path: string | null; status: string };
-const isTauri = () => !!(window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
-const demo: LibraryInfo[] = [{ id: "starter", name: "Getting started", source: "local", macros: [
-  { id: "focus", name: "Focus session", description: "Open a clean writing workspace.", hotkey: "Ctrl+Alt+F", tags: ["workflow", "focus"], actions: [{ kind: "type_text", text: "Focus mode is ready." }] },
-  { id: "window-max", name: "Maximize active window", description: "Make the active window fill its display.", hotkey: "Ctrl+Alt+M", tags: ["window"], actions: [{ kind: "window_action", action: "maximize" }] },
-  { id: "window-next", name: "Move to next display", description: "Move the active window to the next monitor.", hotkey: "Ctrl+Alt+Right", tags: ["window", "display"], actions: [{ kind: "window_action", action: "move_next_monitor" }] },
-]}];
+const isTauri = () =>
+  !!(window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+
+const demoLibraries: LibraryInfo[] = [
+  {
+    schema_version: 1,
+    id: "starter",
+    name: "Getting started",
+    source: "local",
+    macros: [
+      {
+        id: "focus",
+        name: "Focus session",
+        description: "Type a short focus check-in line at the current cursor.",
+        hotkey: "Ctrl+Alt+F",
+        tags: ["workflow", "focus"],
+        actions: [{ kind: "type_text", text: "Focus mode is ready." }],
+      },
+      {
+        id: "window-max",
+        name: "Maximize active window",
+        description: "Expand the active window to fill its current display.",
+        hotkey: "Ctrl+Alt+M",
+        tags: ["window"],
+        actions: [{ kind: "window_action", action: "maximize" }],
+      },
+      {
+        id: "window-next",
+        name: "Move to next display",
+        description: "Move the active window onto the next connected monitor.",
+        hotkey: "Ctrl+Alt+Right",
+        tags: ["window", "display"],
+        actions: [{ kind: "window_action", action: "move_next_monitor" }],
+      },
+    ],
+  },
+];
+
+const initialSnapshot: Snapshot = {
+  libraries: demoLibraries,
+  providers: [],
+  selected_provider: null,
+  sync_path: null,
+  sync_path_available: false,
+  sync_error: null,
+  last_sync_ms: null,
+  conflicts: [],
+  load_issues: [],
+  permissions: {
+    host_os: "preview",
+    accessibility: true,
+    input_monitoring: true,
+    window_control_supported: false,
+    guidance: "Open in the desktop application to check OS permissions.",
+  },
+  status: "Loading libraries",
+};
+
+const ONBOARDING_STORAGE_KEY = "macros-in-sync-onboarding-v1";
+
+const TAB_HEADERS: Record<
+  NavTab,
+  { eyebrow: string; title: string; subtitle: string }
+> = {
+  "My Macros": {
+    eyebrow: "Your automation desk",
+    title: "My Macros",
+    subtitle: "Build small workflows that stay with you across your devices.",
+  },
+  Libraries: {
+    eyebrow: "Local & cloud mirror",
+    title: "Libraries & Sync Conflicts",
+    subtitle:
+      "Inspect portable JSON library files and reconcile sync copies without silent overwrites.",
+  },
+  Community: {
+    eyebrow: "Local file sharing",
+    title: "Community",
+    subtitle:
+      "Share and inspect portable macro libraries as plain JSON files before adding them to your desk.",
+  },
+  Settings: {
+    eyebrow: "Device & sync",
+    title: "Settings",
+    subtitle:
+      "Configure local cloud-folder mirroring and verify OS input permissions.",
+  },
+};
+
 export default function App() {
-  const [snapshot, setSnapshot] = useState<Snapshot>({ libraries: demo, providers: [], selected_provider: null, sync_path: null, status: "Loading libraries" });
-  const [selected, setSelected] = useState("focus"); const [query, setQuery] = useState(""); const [tab, setTab] = useState("My Macros"); const [notice, setNotice] = useState(""); const [showNew, setShowNew] = useState(false); const [name, setName] = useState("");
-  const macros = snapshot.libraries.flatMap(x => x.macros); const active = macros.find(x => x.id === selected) ?? macros[0];
-  async function refresh() { if (!isTauri()) { setSnapshot(s => ({ ...s, status: "Preview mode · open in the desktop app to run macros" })); return; } try { setSnapshot(await invoke<Snapshot>("get_snapshot")); } catch (e) { setNotice(String(e)); } }
-  useEffect(() => { void refresh(); if (!isTauri()) return; let unlisten: (() => void) | undefined; void listen("macros-updated", () => void refresh()).then(x => { unlisten = x; }); return () => unlisten?.(); }, []);
-  useEffect(() => { if (!isTauri()) return; let unlisten: (() => void) | undefined; void listen<string>("run-hotkey", event => { const match = snapshot.libraries.flatMap(l => l.macros).find(m => m.hotkey.toLowerCase() === event.payload.toLowerCase()); if (match) void action("run_macro", { macroId: match.id }); }).then(x => { unlisten = x; }); return () => unlisten?.(); }, [snapshot.libraries]);
-  async function action<T>(command: string, args?: Record<string, unknown>) { try { const result = await invoke<T>(command, args); if (result && typeof result === "object" && "libraries" in result) setSnapshot(result as Snapshot); setNotice("Done"); } catch (e) { setNotice(String(e)); } }
-  const shown = macros.filter(m => `${m.name} ${m.description} ${m.tags.join(" ")}`.toLowerCase().includes(query.toLowerCase()));
-  return <main className="shell">
-    <aside className="sidebar"><div className="brand"><div className="brand-mark"><img src={logoMark} alt=""/></div><div><b>Macros in Sync</b><small>Personal automation</small></div></div>
-      <div className="nav-label">WORKSPACE</div>{["My Macros", "Libraries", "Community"].map((x, i) => <button key={x} className={`nav-item ${tab === x ? "active" : ""}`} onClick={() => setTab(x)}>{i === 0 ? <Command/> : i === 1 ? <Library/> : <Share2/>}{x}{x === "Community" && <span className="soon">Preview</span>}</button>)}
-      <div className="side-bottom"><div className="sync-card"><div className="sync-icon"><Cloud size={18}/></div><b>Library sync</b><p>{snapshot.sync_path ? snapshot.sync_path : "Choose a cloud folder to sync your libraries."}</p><button className="subtle-button" onClick={() => void action("choose_sync_folder")}>{snapshot.sync_path ? "Change folder" : "Connect folder"}</button></div><button className="nav-item" onClick={() => setTab("Settings")}><Settings2/>Settings</button></div>
-    </aside>
-    <section className="workspace"><header className="topbar"><div className="crumb">Workspace <span>/</span> {tab}</div><div className="top-actions"><span className="status"><i/> {snapshot.status}</span><button className="avatar">T</button></div></header>
-      <div className="content"><div className="page-heading"><div><div className="eyebrow">YOUR AUTOMATION DESK</div><h1>{tab === "My Macros" ? "My Macros" : tab}</h1><p>Build small workflows that stay with you across your devices.</p></div><button className="primary" onClick={() => setShowNew(true)}><Plus size={16}/> New macro</button></div>
-      {tab === "Community" ? <div className="community-panel"><div className="community-symbol"><Share2/></div><h2>Community libraries</h2><p>Community publishing needs a shared catalog service. Until that service is configured, share an inspectable library file with someone you trust.</p><button className="secondary" onClick={() => void action("export_library", { libraryId: snapshot.libraries[0]?.id })}><Share2 size={16}/> Export a library</button><button className="secondary" onClick={() => void action("import_library")}><Download size={16}/> Import a library file</button><p className="tiny-note"><ShieldCheck size={14}/> Review imported actions before running. Macros do not run until you start them.</p></div> : tab === "Settings" ? <div className="settings-grid"><div className="panel"><h2>Cloud folder</h2><p>Use the local folder maintained by your sync provider. Macros in Sync does not request provider credentials.</p>{snapshot.providers.map(p => <div className="provider-row" key={p.id}><div className={`provider-dot ${p.exists ? "found" : ""}`}/><div><b>{p.label}</b><small>{p.path ?? "No default folder detected"}</small></div>{p.exists && <button className="mini" onClick={() => void action("select_sync_provider", { providerId: p.id })}>Use folder</button>}</div>)}<button className="secondary" onClick={() => void action("choose_sync_folder")}><FolderOpen size={15}/> Choose another folder</button><button className="secondary" onClick={() => void action("sync_now")}><Cloud size={15}/> Sync now</button></div><div className="panel"><h2>Permissions & safety</h2><p>Global hotkeys and simulated input can require macOS Accessibility permission. Review a macro before running it.</p><div className="info-row"><ShieldCheck size={16}/> Imported macros are data, not executable scripts.</div><div className="info-row"><Monitor size={16}/> Window controls depend on OS permissions and APIs.</div></div></div> : <div className="dashboard"><div className="library-area"><div className="section-head"><div><h2>All macros <span className="count">{shown.length}</span></h2><p>Personal macros in your local libraries</p></div><div className="search"><Search size={15}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search macros"/></div></div><div className="macro-list">{shown.map(m => <button key={m.id} className={`macro-row ${selected === m.id ? "selected" : ""}`} onClick={() => setSelected(m.id)}><div className="macro-glyph"><Command size={17}/></div><div className="macro-summary"><b>{m.name}</b><span>{m.description}</span><div className="tags">{m.tags.map(t => <i key={t}>{t}</i>)}</div></div><kbd>{m.hotkey || "Unassigned"}</kbd></button>)}</div><button className="library-add" onClick={() => void action("create_library", { name: "New library" })}><Plus size={16}/> New library</button></div>
-      <aside className="detail"><div className="detail-top"><span className="eyebrow">MACRO DETAILS</span>{active && <button className="icon-button" title="Delete macro" onClick={() => void action("delete_macro", { macroId: active.id })}><Trash2 size={15}/></button>}</div>{active ? <><h2>{active.name}</h2><p>{active.description}</p><div className="hotkey"><span>GLOBAL SHORTCUT</span><kbd>{active.hotkey || "Not set"}</kbd><button onClick={() => { const value = window.prompt("Enter a shortcut such as Ctrl+Alt+F", active.hotkey); if (value !== null) void action("set_macro_hotkey", { macroId: active.id, hotkey: value }); }}>Edit</button></div><button className="run-button" onClick={() => void action("run_macro", { macroId: active.id })}><Play size={16} fill="currentColor"/> Run macro</button><div className="steps-head"><b>Action sequence</b><span>{active.actions.length} step{active.actions.length === 1 ? "" : "s"}</span></div>{active.actions.map((a, i) => <div className="step" key={i}><span className="step-no">{String(i + 1).padStart(2, "0")}</span><div><b>{a.kind === "type_text" ? "Type text" : a.kind === "key_press" ? "Press key" : a.kind === "delay" ? "Wait" : "Window control"}</b><small>{a.kind === "type_text" ? a.text : a.kind === "window_action" ? a.action.replaceAll("_", " ") : a.kind === "key_press" ? a.key : `${a.milliseconds} ms`}</small></div></div>)}<button className="add-step" onClick={() => { const value = window.prompt("Text to type when this macro runs"); if (value !== null) void action("append_text_action", { macroId: active.id, text: value }); }}><Plus size={14}/> Add text action</button></> : <p>Select a macro to see its details.</p>}<div className="detail-footer"><span><ShieldCheck size={14}/> Runs on this device</span><button onClick={() => active && void action("export_macro", { macroId: active.id })}><Upload size={14}/> Export</button></div></aside>
-      </div>}
-      </div>
-    </section>{notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice("")}><X size={15}/></button></div>}
-    {showNew && <div className="overlay" onClick={() => setShowNew(false)}><div className="dialog" onClick={e => e.stopPropagation()}><div className="dialog-head"><div><span className="eyebrow">NEW AUTOMATION</span><h2>Create a macro</h2></div><button className="icon-button" onClick={() => setShowNew(false)}><X size={18}/></button></div><label>Macro name<input autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Start my workday"/></label><p className="tiny-note"><ShieldCheck size={14}/> You can review each action before running the macro.</p><div className="dialog-actions"><button className="secondary" onClick={() => setShowNew(false)}>Cancel</button><button className="primary" onClick={() => { if (!name.trim()) return; void action("create_macro", { name: name.trim() }); setName(""); setShowNew(false); }}>Create macro</button></div></div></div>}
-  </main>;
+  const [snapshot, setSnapshot] = useState<Snapshot>(initialSnapshot);
+  const [tab, setTab] = useState<NavTab>("My Macros");
+  const [selectedMacroId, setSelectedMacroId] = useState("focus");
+  const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(
+    null,
+  );
+  const [lastRunError, setLastRunError] = useState<string | null>(null);
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
+
+  const [editorState, setEditorState] = useState<{
+    open: boolean;
+    libraryId: string;
+    macro: MacroDef | null;
+  }>({ open: false, libraryId: "starter", macro: null });
+
+  const [showNewLibrary, setShowNewLibrary] = useState(false);
+  const [newLibraryName, setNewLibraryName] = useState("");
+  const [runningMacroId, setRunningMacroId] = useState<string | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState(() => {
+    try {
+      return window.localStorage.getItem(ONBOARDING_STORAGE_KEY) !== "seen";
+    } catch {
+      return true;
+    }
+  });
+
+  const closeOnboarding = useCallback(() => {
+    setShowOnboarding(false);
+    try {
+      window.localStorage.setItem(ONBOARDING_STORAGE_KEY, "seen");
+    } catch {
+      // Ignore storage failures in restricted contexts.
+    }
+  }, []);
+
+  const notify = useCallback((text: string, isError = false) => {
+    setToast({ text, isError });
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!isTauri()) {
+      setSnapshot((s) => ({
+        ...s,
+        status: "Preview mode · open in desktop app",
+      }));
+      return;
+    }
+    try {
+      const next = await invoke<Snapshot>("get_snapshot");
+      setSnapshot(next);
+    } catch (e) {
+      notify(String(e), true);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    void refresh();
+    if (!isTauri()) return;
+    let unlistenUpdate: (() => void) | undefined;
+    let unlistenRun: (() => void) | undefined;
+    let unlistenTab: (() => void) | undefined;
+
+    void listen("macros-updated", () => void refresh()).then((fn) => {
+      unlistenUpdate = fn;
+    });
+    void listen<NavTab>("navigate-tab", (event) => {
+      setTab(event.payload);
+    }).then((fn) => {
+      unlistenTab = fn;
+    });
+    void listen<MacroRunEvent>("macro-executed", (event) => {
+      if (event.payload.ok) {
+        setLastRunError(null);
+        notify(event.payload.message, false);
+      } else {
+        setLastRunError(event.payload.message);
+        notify(event.payload.message, true);
+      }
+    }).then((fn) => {
+      unlistenRun = fn;
+    });
+
+    const onFocus = () => {
+      void invoke<Snapshot>("refresh_permissions")
+        .then(setSnapshot)
+        .catch(() => {});
+    };
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      unlistenUpdate?.();
+      unlistenRun?.();
+      unlistenTab?.();
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [refresh, notify]);
+
+  async function runCommand<T>(
+    command: string,
+    args?: Record<string, unknown>,
+    successMessage?: string,
+  ): Promise<T | null> {
+    if (!isTauri()) {
+      notify("Desktop actions require running inside the Tauri app.", true);
+      return null;
+    }
+    try {
+      const result = await invoke<T>(command, args);
+      if (result && typeof result === "object" && "libraries" in result) {
+        setSnapshot(result as Snapshot);
+      }
+      if (successMessage) {
+        notify(successMessage, false);
+      }
+      return result;
+    } catch (e) {
+      const msg = String(e);
+      notify(msg, true);
+      return null;
+    }
+  }
+
+  async function handleSaveMacro(payload: {
+    libraryId: string;
+    macroId: string | null;
+    name: string;
+    description: string;
+    hotkey: string;
+    tags: string[];
+    actions: Action[];
+  }) {
+    if (!isTauri()) {
+      throw new Error("Saving macros requires running inside the Tauri desktop app.");
+    }
+    const next = await invoke<Snapshot>("save_macro", {
+      libraryId: payload.libraryId,
+      macroId: payload.macroId,
+      name: payload.name,
+      description: payload.description,
+      hotkey: payload.hotkey,
+      tags: payload.tags,
+      actions: payload.actions,
+    });
+    setSnapshot(next);
+    if (!payload.macroId) {
+      const targetLib = next.libraries.find((l) => l.id === payload.libraryId);
+      const created = targetLib?.macros[targetLib.macros.length - 1];
+      if (created) setSelectedMacroId(created.id);
+    }
+    notify(payload.macroId ? "Macro updated" : "Macro created");
+  }
+
+  async function handleRunMacro(macroId: string) {
+    if (!isTauri()) {
+      notify("Macro execution requires running inside the Tauri desktop app.", true);
+      return;
+    }
+    setRunningMacroId(macroId);
+    try {
+      const msg = await invoke<string>("run_macro", { macroId });
+      setLastRunError(null);
+      notify(msg);
+    } catch (e) {
+      const msg = String(e);
+      setLastRunError(msg);
+      notify(msg, true);
+    } finally {
+      setRunningMacroId(null);
+    }
+  }
+
+  async function handleInspectImport() {
+    const preview = await runCommand<ImportPreview | null>("inspect_import_file");
+    if (preview) {
+      setImportPreview(preview);
+      setTab("Community");
+    }
+  }
+
+  async function handleConfirmImport(
+    filePath: string,
+    stripConflictingHotkeys: boolean,
+  ) {
+    const next = await runCommand<Snapshot>(
+      "confirm_import_library",
+      { filePath, stripConflictingHotkeys },
+      "Library imported (ready to inspect and run manually)",
+    );
+    if (next) {
+      setImportPreview(null);
+    }
+  }
+
+  const headerMeta = TAB_HEADERS[tab];
+  const statusTone =
+    snapshot.permissions.host_os === "macos" && !snapshot.permissions.accessibility
+      ? "error"
+      : snapshot.conflicts.length > 0 || snapshot.load_issues.length > 0
+        ? "warning"
+        : "";
+
+  const osLabel =
+    snapshot.permissions.host_os === "macos"
+      ? "macOS · Local"
+      : snapshot.permissions.host_os === "windows"
+        ? "Windows · Local"
+        : "Desktop · Preview";
+
+  return (
+    <main className="shell">
+      <Sidebar
+        activeTab={tab}
+        onSelectTab={setTab}
+        syncPath={snapshot.sync_path}
+        conflictCount={snapshot.conflicts.length}
+        onConnectSync={() => void runCommand("choose_sync_folder", undefined, "Sync folder updated")}
+      />
+
+      <section className="workspace">
+        <header className="topbar">
+          <div className="crumb">
+            <span>Workspace</span>
+            <span aria-hidden="true">/</span>
+            <strong>{tab}</strong>
+          </div>
+
+          <div className="top-actions">
+            <div className={`status-pill ${statusTone}`}>
+              <span className="status-dot" aria-hidden="true" />
+              <span>{snapshot.status}</span>
+            </div>
+            <span className="os-badge">{osLabel}</span>
+            <button
+              type="button"
+              className="secondary"
+              style={{ padding: "5px 10px", fontSize: 11 }}
+              onClick={() => setShowOnboarding(true)}
+            >
+              <HelpCircle size={13} /> Guide
+            </button>
+          </div>
+        </header>
+
+        <div className="content">
+          <div className="page-heading">
+            <div>
+              <div className="eyebrow">{headerMeta.eyebrow}</div>
+              <h1>{headerMeta.title}</h1>
+              <p>{headerMeta.subtitle}</p>
+            </div>
+
+            <div className="heading-actions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() =>
+                  setEditorState({
+                    open: true,
+                    libraryId: snapshot.libraries[0]?.id ?? "personal",
+                    macro: null,
+                  })
+                }
+              >
+                <Plus size={15} /> New macro
+              </button>
+            </div>
+          </div>
+
+          {tab === "My Macros" && (
+            <MacroWorkspace
+              libraries={snapshot.libraries}
+              selectedMacroId={selectedMacroId}
+              onSelectMacro={setSelectedMacroId}
+              onNewMacro={() =>
+                setEditorState({
+                  open: true,
+                  libraryId: snapshot.libraries[0]?.id ?? "personal",
+                  macro: null,
+                })
+              }
+              onEditMacro={(macro, libraryId) =>
+                setEditorState({ open: true, libraryId, macro })
+              }
+              onDeleteMacro={(macroId) =>
+                void runCommand("delete_macro", { macroId }, "Macro deleted")
+              }
+              onRunMacro={(macroId) => void handleRunMacro(macroId)}
+              onExportMacro={(macroId) =>
+                void runCommand("export_macro", { macroId }, "Macro exported")
+              }
+              onCreateLibrary={() => setShowNewLibrary(true)}
+              onImportLibrary={() => void handleInspectImport()}
+              permissions={snapshot.permissions}
+              onOpenPermissionSettings={(kind) =>
+                void runCommand("open_permission_settings", { kind })
+              }
+              onRefreshPermissions={() =>
+                void runCommand("refresh_permissions", undefined, "Permissions refreshed")
+              }
+              lastRunError={lastRunError}
+              onClearRunError={() => setLastRunError(null)}
+              runningMacroId={runningMacroId}
+              syncError={snapshot.sync_error}
+              loadIssues={snapshot.load_issues}
+            />
+          )}
+
+          {tab === "Libraries" && (
+            <LibrariesView
+              libraries={snapshot.libraries}
+              conflicts={snapshot.conflicts}
+              onCreateLibrary={(name) =>
+                void runCommand("create_library", { name }, `Created library '${name}'`)
+              }
+              onDeleteLibrary={(libraryId) =>
+                void runCommand("delete_library", { libraryId }, "Library removed")
+              }
+              onExportLibrary={(libraryId) =>
+                void runCommand("export_library", { libraryId }, "Library exported")
+              }
+              onResolveConflict={(localId, incomingId, strategy) =>
+                void runCommand(
+                  "resolve_sync_conflict",
+                  { localId, incomingId, strategy },
+                  "Sync conflict resolved",
+                )
+              }
+            />
+          )}
+
+          {tab === "Community" && (
+            <CommunityView
+              libraries={snapshot.libraries}
+              preview={importPreview}
+              onExportLibrary={(libraryId) =>
+                void runCommand("export_library", { libraryId }, "Library exported")
+              }
+              onInspectImport={() => void handleInspectImport()}
+              onConfirmImport={(filePath, stripConflictingHotkeys) =>
+                void handleConfirmImport(filePath, stripConflictingHotkeys)
+              }
+              onDiscardPreview={() => setImportPreview(null)}
+            />
+          )}
+
+          {tab === "Settings" && (
+            <SettingsView
+              providers={snapshot.providers}
+              selectedProvider={snapshot.selected_provider}
+              syncPath={snapshot.sync_path}
+              lastSyncMs={snapshot.last_sync_ms}
+              permissions={snapshot.permissions}
+              onSelectProvider={(providerId) =>
+                void runCommand(
+                  "select_sync_provider",
+                  { providerId },
+                  "Connected provider folder",
+                )
+              }
+              onChooseSyncFolder={() =>
+                void runCommand(
+                  "choose_sync_folder",
+                  undefined,
+                  "Sync folder connected",
+                )
+              }
+              onClearSyncFolder={() =>
+                void runCommand("clear_sync_folder", undefined, "Sync folder disconnected")
+              }
+              onSyncNow={() =>
+                void runCommand("sync_now", undefined, "Sync complete")
+              }
+              onRequestPermission={(kind) =>
+                void runCommand("request_permission", { kind })
+              }
+              onOpenPermissionSettings={(kind) =>
+                void runCommand("open_permission_settings", { kind })
+              }
+              onRefreshPermissions={() =>
+                void runCommand("refresh_permissions", undefined, "Permissions refreshed")
+              }
+            />
+          )}
+        </div>
+      </section>
+
+      <MacroEditorModal
+        open={editorState.open}
+        libraries={snapshot.libraries}
+        initialLibraryId={editorState.libraryId}
+        initialMacro={editorState.macro}
+        onClose={() => setEditorState((s) => ({ ...s, open: false }))}
+        onSave={handleSaveMacro}
+      />
+
+      <OnboardingModal
+        open={showOnboarding}
+        permissions={snapshot.permissions}
+        syncPath={snapshot.sync_path}
+        onClose={closeOnboarding}
+        onNavigateTab={setTab}
+        onCreateMacro={() =>
+          setEditorState({
+            open: true,
+            libraryId: snapshot.libraries[0]?.id ?? "personal",
+            macro: null,
+          })
+        }
+        onRequestPermission={(kind) =>
+          void runCommand("request_permission", { kind })
+        }
+      />
+
+      {showNewLibrary && (
+        <div
+          className="overlay"
+          onClick={() => setShowNewLibrary(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-lib-title"
+        >
+          <form
+            className="dialog dialog-sm"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newLibraryName.trim()) return;
+              void runCommand(
+                "create_library",
+                { name: newLibraryName.trim() },
+                `Created '${newLibraryName.trim()}'`,
+              );
+              setNewLibraryName("");
+              setShowNewLibrary(false);
+            }}
+          >
+            <div className="dialog-head">
+              <div>
+                <span className="eyebrow">New library</span>
+                <h2 id="new-lib-title">Create a library</h2>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Close dialog"
+                onClick={() => setShowNewLibrary(false)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <label className="field">
+              <span>Library name</span>
+              <input
+                autoFocus
+                value={newLibraryName}
+                onChange={(e) => setNewLibraryName(e.target.value)}
+                placeholder="e.g. Engineering workflows"
+              />
+            </label>
+            <div className="alert-actions" style={{ justifyContent: "flex-end" }}>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setShowNewLibrary(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="primary"
+                disabled={!newLibraryName.trim()}
+              >
+                Create library
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {toast && (
+        <div
+          className={`toast ${toast.isError ? "error" : ""}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span>{toast.text}</span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setToast(null)}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+    </main>
+  );
 }
