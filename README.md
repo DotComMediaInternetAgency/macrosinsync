@@ -4,11 +4,13 @@
 
 <img src="brand/concepts/keycap-monogram/app-icon-dark.png" alt="MacrosInSync icon" width="128">
 
-> **Status: early development, not yet released.** The macOS source compiles and its unit tests pass. The app has not been run end to end, and only the Windows platform adapter, not the whole app, has been compiled for Windows.
+> **Status: first release (0.1.0), for macOS on Apple silicon.** Windows has not been built or tested as a full app yet.
 
 ## Install
 
-There are no downloads yet. Releases will appear on the [Releases](https://github.com/DotComMediaInternetAgency/macrosinsync/releases) page for macOS 13 or later and Windows 10 22H2 or 11. The apps will not be signed by Apple or Microsoft, so the first start will show a warning.
+Download the `.dmg` from the [Releases](https://github.com/DotComMediaInternetAgency/macrosinsync/releases) page (macOS 13 or later, Apple silicon) and drag MacrosInSync to Applications. There is no Windows download yet.
+
+The macOS build is not notarised by Apple, so macOS blocks it the first time. Try to open it, then choose **Open Anyway** under System Settings → Privacy & Security.
 
 ## Security
 
@@ -29,7 +31,7 @@ MacrosInSync is a Tauri desktop application for macOS and Windows. It stores ver
 | Library files | Available | Export a library, and import one on the Libraries page after inspecting author, version, every step, shortcut collisions and unsupported actions. Libraries and their files can be renamed and deleted. An online catalog is not built. |
 | Background and login | Available | Optional launch at login, hidden start, one running copy, shortcuts re-registered after sleep or unlock, and **Pause shortcuts**. |
 | Notifications | Available | Failed macros, lost Accessibility permission and sync conflicts, without macro text. |
-| Updates | Needs a signing key and a published release | Signed updates from GitHub releases with **Check for updates** and **Install automatically**. |
+| Updates | Available on macOS | Signed updates from GitHub releases with **Check for updates** and **Install automatically**. |
 | Dashboard | Available | Runs, characters typed and most used macros, combined across your computers through the sync folder. |
 | Menu bar and tray panel | Available on macOS; untested on Windows | Left click for statistics, search and run; right click for the menu. |
 | System tray integration | Available | Native macOS menu bar template (`brand/concepts/keycap-monogram/menubar-template-32.png`) and Windows tray symbol (`brand/concepts/keycap-monogram/symbol-on-dark-32.png`) with `Open Workspace`, `Sync Now`, `Settings...`, and `Quit`, keeping global hotkeys and sync active when the window is hidden. |
