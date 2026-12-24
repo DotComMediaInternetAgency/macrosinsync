@@ -8,6 +8,9 @@
 - Notifications for failed macros, lost Accessibility permission and sync conflicts.
 - A step-by-step Accessibility guide beside System Settings on macOS.
 - Five themes, including Liquid Glass and a light one, chosen in Settings.
+- A Dashboard with usage charts, combined across computers through the sync folder.
+- Each macro records which computer made and last edited it.
+- Settings split into General, Appearance, Sync, Permissions and Updates pages.
 - Pause shortcuts, and tray items for it, launch at login and updates.
 - Signed updates from GitHub releases with **Check for updates** and **Install automatically**.
 

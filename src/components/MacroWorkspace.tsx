@@ -505,7 +505,12 @@ export function MacroWorkspace({
               <div className="detail-footer">
                 <div className="safe-device">
                   <ShieldCheck size={15} />
-                  <span>Runs on this device</span>
+                  <span>
+                    {activeEntry.macro.created_by
+                      ? `Made on ${activeEntry.macro.created_by}`
+                      : "Runs on this device"}
+                    {activeEntry.macro.updated_by && ` · edited on ${activeEntry.macro.updated_by}`}
+                  </span>
                 </div>
                 <button
                   type="button"

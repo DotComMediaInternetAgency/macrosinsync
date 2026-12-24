@@ -19,7 +19,7 @@ pub enum Action {
     WindowAction { action: String },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct MacroDef {
     pub id: String,
     pub name: String,
@@ -31,6 +31,11 @@ pub struct MacroDef {
     pub tags: Vec<String>,
     #[serde(default)]
     pub actions: Vec<Action>,
+    /// Device names; absent on macros made before they were recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_by: Option<String>,
 }
 
 fn default_schema_version() -> u32 {
@@ -497,6 +502,8 @@ mod tests {
 
     fn sample_macro(id: &str, name: &str, hotkey: &str) -> MacroDef {
         MacroDef {
+            created_by: None,
+            updated_by: None,
             id: id.into(),
             name: name.into(),
             description: String::new(),

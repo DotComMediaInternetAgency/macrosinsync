@@ -39,3 +39,7 @@ Libraries are versioned JSON objects (`schema_version: 1`) with a stable ID, dis
 
 - Import size is capped at `1,048,576` bytes (`1 MB`) and `64` actions per macro.
 - Files with a `schema_version > 1`, duplicate/empty macro IDs, unsupported action kinds, or malformed JSON are rejected during `inspect_import_file` / `load_libraries_checked` without modifying or overwriting existing files on disk.
+
+## Device names
+
+A macro may carry `created_by` and `updated_by`, the name of the computer that made it and last changed it. Both are optional and absent on older macros. Exported macros and libraries leave them out.

@@ -16,3 +16,7 @@ Local libraries live in the application data `libraries/` directory as readable 
 ## Future sync enhancements
 
 - Add per-library revision vectors / content hashes to distinguish concurrent edits from fast-forward updates across offline devices.
+
+## Usage statistics
+
+Each computer keeps its counts in `stats.json` in app data and publishes them to `stats/<device id>.json` in the sync folder. A computer writes only its own file, so there are no conflicts; the Dashboard adds the files together. A file holds the computer's name, macro ids and names, and per hour the runs, failures and characters typed, for 400 days. It never holds macro text. Disconnecting the folder leaves the files there.

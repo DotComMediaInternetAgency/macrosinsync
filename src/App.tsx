@@ -7,7 +7,8 @@ import { LibrariesView } from "./components/LibrariesView";
 import { MacroEditorModal } from "./components/MacroEditorModal";
 import { MacroWorkspace } from "./components/MacroWorkspace";
 import { OnboardingModal } from "./components/OnboardingModal";
-import { SettingsView } from "./components/SettingsView";
+import { SettingsPage, SettingsView } from "./components/SettingsView";
+import { DashboardView } from "./components/DashboardView";
 import { Sidebar } from "./components/Sidebar";
 import { applyTheme } from "./themes";
 import { UpdateBanner, useUpdateStatus } from "./components/UpdateBanner";
@@ -92,6 +93,11 @@ const TAB_HEADERS: Record<
   NavTab,
   { eyebrow: string; title: string; subtitle: string }
 > = {
+  Dashboard: {
+    eyebrow: "At a glance",
+    title: "Dashboard",
+    subtitle: "How your macros are used, on this computer and your others.",
+  },
   "My Macros": {
     eyebrow: "Your automation desk",
     title: "My Macros",
@@ -113,13 +119,14 @@ const TAB_HEADERS: Record<
     eyebrow: "Device & sync",
     title: "Settings",
     subtitle:
-      "Configure local cloud-folder mirroring and verify OS input permissions.",
+      "Startup, appearance, sync, permissions and updates.",
   },
 };
 
 export default function App() {
   const [snapshot, setSnapshot] = useState<Snapshot>(initialSnapshot);
-  const [tab, setTab] = useState<NavTab>("My Macros");
+  const [tab, setTab] = useState<NavTab>("Dashboard");
+  const [settingsPage, setSettingsPage] = useState<SettingsPage>("general");
   const [selectedMacroId, setSelectedMacroId] = useState("focus");
   const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(
     null,
@@ -189,8 +196,10 @@ export default function App() {
     void listen("macros-updated", () => void refresh()).then((fn) => {
       unlistenUpdate = fn;
     });
-    void listen<NavTab>("navigate-tab", (event) => {
-      setTab(event.payload);
+    // The tray's "Check for Updates" asks for that page of Settings.
+    void listen<NavTab | "Updates">("navigate-tab", (event) => {
+      if (event.payload === "Updates") setSettingsPage("updates");
+      setTab(event.payload === "Updates" ? "Settings" : event.payload);
     }).then((fn) => {
       unlistenTab = fn;
     });
@@ -393,6 +402,10 @@ export default function App() {
 
           <UpdateBanner status={update} />
 
+          {tab === "Dashboard" && (
+            <DashboardView libraries={snapshot.libraries} synced={Boolean(snapshot.sync_path)} />
+          )}
+
           {tab === "My Macros" && (
             <MacroWorkspace
               libraries={snapshot.libraries}
@@ -472,6 +485,8 @@ export default function App() {
 
           {tab === "Settings" && (
             <SettingsView
+              page={settingsPage}
+              onSelectPage={setSettingsPage}
               hostOs={snapshot.permissions.host_os}
               launchAtLogin={snapshot.launch_at_login}
               shortcutsPaused={snapshot.shortcuts_paused}

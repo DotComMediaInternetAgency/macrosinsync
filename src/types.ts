@@ -15,6 +15,24 @@ export interface MacroDef {
   hotkey: string;
   tags: string[];
   actions: Action[];
+  created_by?: string;
+  updated_by?: string;
+}
+
+export interface UsageCount {
+  runs: number;
+  failures: number;
+  chars: number;
+}
+
+export interface StatsReport {
+  device_id: string;
+  devices: {
+    device_id: string;
+    device_name: string;
+    hours: Record<string, Record<string, UsageCount>>;
+    names: Record<string, string>;
+  }[];
 }
 
 export interface LibraryInfo {
@@ -135,7 +153,7 @@ export interface MacroRunEvent {
   message: string;
 }
 
-export type NavTab = "My Macros" | "Libraries" | "Community" | "Settings";
+export type NavTab = "Dashboard" | "My Macros" | "Libraries" | "Community" | "Settings";
 
 export function actionTitle(action: Action): string {
   switch (action.kind) {

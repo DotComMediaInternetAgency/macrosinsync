@@ -30,6 +30,7 @@ MacrosInSync is a Tauri desktop application for macOS and Windows. It stores ver
 | Background and login | Available | Optional launch at login, hidden start, one running copy, shortcuts re-registered after sleep or unlock, and **Pause shortcuts**. |
 | Notifications | Available | Failed macros, lost Accessibility permission and sync conflicts, without macro text. |
 | Updates | Needs a signing key and a published release | Signed updates from GitHub releases with **Check for updates** and **Install automatically**. |
+| Dashboard | Available | Runs, characters typed and most used macros, combined across your computers through the sync folder. |
 | System tray integration | Available | Native macOS menu bar template (`brand/concepts/keycap-monogram/menubar-template-32.png`) and Windows tray symbol (`brand/concepts/keycap-monogram/symbol-on-dark-32.png`) with `Open Workspace`, `Sync Now`, `Settings...`, and `Quit`, keeping global hotkeys and sync active when the window is hidden. |
 
 ## Documentation

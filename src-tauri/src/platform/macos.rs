@@ -52,6 +52,11 @@ extern "C" {
     fn AXValueGetValue(value: CFTypeRef, kind: u32, out: *mut c_void) -> bool;
 }
 
+#[link(name = "SystemConfiguration", kind = "framework")]
+extern "C" {
+    fn SCDynamicStoreCopyComputerName(store: *const c_void, encoding: *mut u32) -> CFStringRef;
+}
+
 #[link(name = "AppKit", kind = "framework")]
 extern "C" {}
 
@@ -412,6 +417,15 @@ fn on_screen_windows() -> Vec<(String, Option<WindowFrame>)> {
 }
 
 impl PlatformDriver for MacOsDriver {
+    fn device_name(&self) -> String {
+        let name =
+            unsafe { SCDynamicStoreCopyComputerName(std::ptr::null(), std::ptr::null_mut()) };
+        if name.is_null() {
+            return "Mac".into();
+        }
+        unsafe { CFString::wrap_under_create_rule(name) }.to_string()
+    }
+
     fn permission_guide_context(&self) -> PermissionGuideContext {
         let mut context = PermissionGuideContext {
             accessibility: unsafe { AXIsProcessTrusted() },

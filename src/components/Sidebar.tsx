@@ -1,4 +1,4 @@
-import { Cloud, Command, Library, Settings2, Share2 } from "lucide-react";
+import { BarChart3, Cloud, Command, Library, Settings2, Share2 } from "lucide-react";
 import logoMark from "../../brand/logo-mark-dark.png";
 import { NavTab } from "../types";
 
@@ -32,6 +32,16 @@ export function Sidebar({
 
         <div className="nav-label">Workspace</div>
         <nav className="nav-list">
+          <button
+            type="button"
+            className={`nav-item ${activeTab === "Dashboard" ? "active" : ""}`}
+            onClick={() => onSelectTab("Dashboard")}
+            aria-current={activeTab === "Dashboard" ? "page" : undefined}
+          >
+            <BarChart3 />
+            <span>Dashboard</span>
+          </button>
+
           <button
             type="button"
             className={`nav-item ${activeTab === "My Macros" ? "active" : ""}`}

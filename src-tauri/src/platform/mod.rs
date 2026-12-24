@@ -243,6 +243,11 @@ pub struct PermissionGuideContext {
 }
 
 pub trait PlatformDriver: Send + Sync {
+    /// The computer's name as its owner set it.
+    fn device_name(&self) -> String {
+        "This computer".into()
+    }
+
     fn permission_guide_context(&self) -> PermissionGuideContext {
         PermissionGuideContext {
             accessibility: self.permissions_status().accessibility,

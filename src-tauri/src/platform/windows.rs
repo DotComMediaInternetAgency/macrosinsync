@@ -139,6 +139,10 @@ impl WindowsDriver {
 }
 
 impl PlatformDriver for WindowsDriver {
+    fn device_name(&self) -> String {
+        std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows PC".into())
+    }
+
     fn permissions_status(&self) -> PermissionsStatus {
         PermissionsStatus {
             host_os: "windows".into(),

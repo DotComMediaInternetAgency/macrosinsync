@@ -1,6 +1,7 @@
 mod model;
 mod notify;
 mod platform;
+mod stats;
 mod sync;
 mod update;
 
@@ -118,6 +119,7 @@ struct AppState {
     driver: Arc<Box<dyn PlatformDriver>>,
     app: AppHandle,
     preferences: Mutex<Preferences>,
+    stats: Mutex<stats::DeviceStats>,
     shortcut_issues: Mutex<Vec<LoadIssue>>,
 }
 
@@ -336,6 +338,8 @@ fn starter_library() -> Library {
         source: "local".into(),
         macros: vec![
             MacroDef {
+                created_by: None,
+                updated_by: None,
                 id: "focus".into(),
                 name: "Focus session".into(),
                 description: "Type a short focus check-in line at the current cursor.".into(),
@@ -346,6 +350,8 @@ fn starter_library() -> Library {
                 }],
             },
             MacroDef {
+                created_by: None,
+                updated_by: None,
                 id: "window-max".into(),
                 name: "Maximize active window".into(),
                 description: "Expand the active window to fill its current display.".into(),
@@ -356,6 +362,8 @@ fn starter_library() -> Library {
                 }],
             },
             MacroDef {
+                created_by: None,
+                updated_by: None,
                 id: "window-next".into(),
                 name: "Move to next display".into(),
                 description: "Move the active window onto the next connected monitor.".into(),
@@ -434,6 +442,9 @@ fn sync_folder(app: &AppHandle) -> Result<(), String> {
             last_sync_ms: Some(now),
         },
     )?;
+    if let Ok(stats) = state.stats.lock() {
+        publish_stats(&state, &stats);
+    }
     if outcome.local_changed {
         refresh_hotkeys(app);
     }
@@ -853,7 +864,10 @@ fn save_macro(
         hotkey: normalized_hotkey.clone(),
         tags: clean_tags,
         actions,
+        created_by: None,
+        updated_by: None,
     };
+    let mut candidate = candidate;
     validate_macro(&candidate)?;
 
     let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
@@ -876,6 +890,20 @@ fn save_macro(
 
     if !normalized_hotkey.is_empty() && normalized_hotkey != previous_hotkey {
         register_hotkey_safe(&app, &normalized_hotkey)?;
+    }
+
+    let device = state.driver.device_name();
+    let previous = macro_id.as_deref().and_then(|id| {
+        libs.iter()
+            .flat_map(|l| l.macros.iter())
+            .find(|m| m.id == id)
+    });
+    match previous {
+        Some(previous) => {
+            candidate.created_by = previous.created_by.clone();
+            candidate.updated_by = Some(device);
+        }
+        None => candidate.created_by = Some(device),
     }
 
     if let Some(existing_id) = macro_id.as_deref().filter(|id| !id.is_empty()) {
@@ -1019,6 +1047,7 @@ fn append_text_action(
         .ok_or("Macro not found")?;
     let mut updated = m.clone();
     updated.actions.push(action);
+    updated.updated_by = Some(state.driver.device_name());
     validate_macro(&updated)?;
     *m = updated;
     lib.updated_at_ms = Some(now_millis());
@@ -1066,6 +1095,7 @@ fn set_macro_hotkey(
         .iter_mut()
         .find(|m| m.id == macro_id)
         .ok_or("Macro not found")?;
+    m.updated_by = Some(state.driver.device_name());
     m.hotkey = hotkey;
     lib.updated_at_ms = Some(now_millis());
     write_state_library(&state, lib)?;
@@ -1074,8 +1104,51 @@ fn set_macro_hotkey(
     Ok(snapshot(&state))
 }
 
+/// Counts a run and shares the counts through the sync folder.
+fn record_run(app: &AppHandle, m: &MacroDef, ok: bool) {
+    let state = app.state::<AppState>();
+    let Ok(mut stats) = state.stats.lock() else {
+        return;
+    };
+    stats.record(m, ok, now_millis());
+    if let Err(error) = stats::save(&state.root, &stats) {
+        eprintln!("MacrosInSync: could not save statistics: {error}");
+    }
+    publish_stats(&state, &stats);
+    let _ = app.emit("stats-updated", ());
+}
+
+fn publish_stats(state: &AppState, stats: &stats::DeviceStats) {
+    let folder = state.sync_path.lock().ok().and_then(|path| path.clone());
+    if let Some(folder) = folder.filter(|f| f.is_dir() && *f != state.root) {
+        if let Err(error) = sync::publish_stats(&folder, stats) {
+            eprintln!("MacrosInSync: could not sync statistics: {error}");
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct StatsReport {
+    device_id: String,
+    devices: Vec<stats::DeviceStats>,
+}
+
 #[tauri::command]
-async fn run_macro(macro_id: String, state: State<'_, AppState>) -> Result<String, String> {
+async fn get_stats(state: State<'_, AppState>) -> Result<StatsReport, String> {
+    let own = state.stats.lock().map_err(|e| e.to_string())?.clone();
+    let folder = state.sync_path.lock().map_err(|e| e.to_string())?.clone();
+    let mut devices = folder.map_or_else(Vec::new, |f| sync::other_stats(&f, &own.device_id));
+    let device_id = own.device_id.clone();
+    devices.insert(0, own);
+    Ok(StatsReport { device_id, devices })
+}
+
+#[tauri::command]
+async fn run_macro(
+    macro_id: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
     let m = state
         .libraries
         .lock()
@@ -1085,7 +1158,9 @@ async fn run_macro(macro_id: String, state: State<'_, AppState>) -> Result<Strin
         .find(|m| m.id == macro_id)
         .cloned()
         .ok_or("Macro not found")?;
-    execute_macro_def(state.driver.as_ref().as_ref(), &m)?;
+    let result = execute_macro_def(state.driver.as_ref().as_ref(), &m);
+    record_run(&app, &m, result.is_ok());
+    result?;
     Ok(format!("Ran '{}'", m.name))
 }
 
@@ -1104,6 +1179,12 @@ async fn export_macro(
         .find(|m| m.id == macro_id)
         .cloned()
         .ok_or("Macro not found")?;
+    // A shared file should not name the owner's computers.
+    let m = MacroDef {
+        created_by: None,
+        updated_by: None,
+        ..m
+    };
     if let Some(file) = app
         .dialog()
         .file()
@@ -1286,7 +1367,7 @@ async fn export_library(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    let lib = state
+    let mut lib = state
         .libraries
         .lock()
         .map_err(|e| e.to_string())?
@@ -1294,6 +1375,11 @@ async fn export_library(
         .find(|l| l.id == library_id)
         .cloned()
         .ok_or("Library not found")?;
+    // A shared file should not name the owner's computers.
+    for m in &mut lib.macros {
+        m.created_by = None;
+        m.updated_by = None;
+    }
     if let Some(file) = app
         .dialog()
         .file()
@@ -1712,6 +1798,7 @@ pub fn run() {
                         });
                         if let Some(macro_def) = matched {
                             let res = execute_macro_def(state.driver.as_ref().as_ref(), &macro_def);
+                            record_run(&app_handle, &macro_def, res.is_ok());
                             let payload = match res {
                                 Ok(()) => MacroRunEvent {
                                     macro_id: macro_def.id.clone(),
@@ -1754,6 +1841,7 @@ pub fn run() {
         .setup(move |app| {
             let root = app.path().app_data_dir()?.join("libraries");
             let sync_cfg = load_sync_config(&root);
+            let driver_name = driver.device_name();
             // Read now: the launch event is gone once setup returns.
             let at_login = driver.launched_at_login();
             let (mut libraries, load_issues) = load_libraries_checked(&root, "local");
@@ -1770,6 +1858,7 @@ pub fn run() {
                 .and_then(|bytes| serde_json::from_slice(&bytes).ok())
                 .unwrap_or_default();
 
+            let device_stats = stats::load(&root, &driver_name);
             app.manage(AppState {
                 libraries: Mutex::new(libraries),
                 load_issues: Mutex::new(load_issues),
@@ -1779,6 +1868,7 @@ pub fn run() {
                 driver: Arc::clone(&driver),
                 app: app.handle().clone(),
                 preferences: Mutex::new(saved.clone()),
+                stats: Mutex::new(device_stats),
                 shortcut_issues: Mutex::new(Vec::new()),
             });
             after_change(app.handle());
@@ -1901,7 +1991,7 @@ pub fn run() {
                     }
                     "check_updates" => {
                         restore_window_logged(app, "main", "tray updates");
-                        let _ = app.emit("navigate-tab", "Settings");
+                        let _ = app.emit("navigate-tab", "Updates");
                         tauri::async_runtime::spawn(update::check(app.clone(), true));
                     }
                     "quit" => {
@@ -1946,6 +2036,7 @@ pub fn run() {
             append_text_action,
             set_macro_hotkey,
             run_macro,
+            get_stats,
             choose_sync_folder,
             select_sync_provider,
             clear_sync_folder,

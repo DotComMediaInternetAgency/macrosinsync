@@ -11,10 +11,13 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::model::{normalize_hotkey, plan_sync, same_content, Library, LoadIssue, SyncStep};
+use crate::stats::DeviceStats;
 use crate::{backup_library, library_file_path, load_libraries_checked, write_library};
 
 const INCOMING: &str = "-incoming";
 const COPY_NAME: &str = " (sync copy)";
+const STATS_DIR: &str = "stats";
+const MAX_STATS_BYTES: u64 = 5 * 1024 * 1024;
 
 #[derive(Default, Serialize, Deserialize)]
 struct SyncBase {
@@ -50,6 +53,29 @@ fn save_base(root: &Path, base: &SyncBase) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(base).map_err(|e| e.to_string())?;
     fs::write(&temporary, bytes).map_err(|e| e.to_string())?;
     fs::rename(temporary, path).map_err(|e| e.to_string())
+}
+
+/// Publishes this computer's counts. Each computer writes only its own file.
+pub fn publish_stats(folder: &Path, stats: &DeviceStats) -> Result<(), String> {
+    let directory = folder.join(STATS_DIR);
+    fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+    crate::stats::write_atomically(&directory.join(format!("{}.json", stats.device_id)), stats)
+}
+
+/// The other computers' counts. A file still downloading is left out.
+pub fn other_stats(folder: &Path, own_id: &str) -> Vec<DeviceStats> {
+    let Ok(entries) = fs::read_dir(folder.join(STATS_DIR)) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|e| e == "json"))
+        .filter(|path| fs::metadata(path).is_ok_and(|m| m.len() <= MAX_STATS_BYTES))
+        .filter_map(|path| fs::read(path).ok())
+        .filter_map(|bytes| serde_json::from_slice::<DeviceStats>(&bytes).ok())
+        .filter(|stats| stats.device_id != own_id)
+        .collect()
 }
 
 pub fn clear_base(root: &Path) {
