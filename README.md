@@ -26,7 +26,7 @@ MacrosInSync is a Tauri desktop application for macOS and Windows. It stores ver
 | Global shortcuts | Available | Record modifier + key chords in the macro editor (with `Escape` to cancel and duplicate detection), persist shortcuts in library JSON, and trigger execution via Tauri global shortcuts. |
 | Native OS permissions & adapters | Available | macOS checks `AXIsProcessTrusted()` / `CGPreflightListenEventAccess()`, requests access, and opens System Settings privacy panes; Windows uses Win32 `SendInput`, `EnumDisplayMonitors`, `ShowWindow`, and `SetWindowPos`. |
 | Cloud folder sync | Available | Detect local OneDrive, Dropbox, Google Drive, and MEGA folders (plus running client process & writability) or pick a custom folder; apply one-sided changes and flag two-sided ones, at startup, on demand, and via a background folder watcher (`4s` poll); preserve configured paths if offline; register non-colliding remote hotkeys; mirror writes atomically; and resolve `(sync copy)` conflicts with timestamped local backups. |
-| Community libraries | File sharing | Export libraries and inspect `.json` files (author, version, complete action sequence, shortcut collisions, unsupported actions) before importing for manual execution. Hosted online discovery needs a separate service. |
+| Library files | Available | Export a library, and import one on the Libraries page after inspecting author, version, every step, shortcut collisions and unsupported actions. Libraries and their files can be renamed and deleted. An online catalog is not built. |
 | Background and login | Available | Optional launch at login, hidden start, one running copy, shortcuts re-registered after sleep or unlock, and **Pause shortcuts**. |
 | Notifications | Available | Failed macros, lost Accessibility permission and sync conflicts, without macro text. |
 | Updates | Needs a signing key and a published release | Signed updates from GitHub releases with **Check for updates** and **Install automatically**. |
@@ -41,7 +41,7 @@ MacrosInSync is a Tauri desktop application for macOS and Windows. It stores ver
 - [Brand guidelines](docs/BRAND_GUIDELINES.md) — selected identity, light/dark variants, and platform asset use.
 - [Macro format](docs/MACRO_FORMAT.md) — versioned, inspectable macro data and validation limits.
 - [Sync](docs/SYNC.md) — provider detection, atomic writes, and conflict resolution.
-- [Community](docs/COMMUNITY.md) — inspect-before-import file exchange and future service contract.
+- [Library exchange](docs/COMMUNITY.md) — inspect-before-import file exchange and future service contract.
 - [Security](docs/SECURITY.md) — execution safeguards and OS permission gates.
 - [macOS](docs/PLATFORM_MACOS.md) and [Windows](docs/PLATFORM_WINDOWS.md) — native adapter APIs and platform notes.
 - [Releasing and updates](docs/RELEASING.md) and [changelog](CHANGELOG.md).

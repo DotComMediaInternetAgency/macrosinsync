@@ -2161,3 +2161,12 @@ body:has(.tray-panel) {
   background: var(--surface-inset);
   color: var(--eyebrow);
 }
+
+/* A confirmation inside a narrow library card reads top to bottom. */
+.lib-card .alert-banner {
+  flex-direction: column;
+  align-items: stretch;
+}
+.lib-card .alert-actions {
+  justify-content: flex-end;
+}

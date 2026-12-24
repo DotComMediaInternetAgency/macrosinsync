@@ -1,12 +1,16 @@
 import { AlertTriangle, CheckCircle2, Edit3, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
-import { LibraryInfo, SyncConflict, formatRelativeTime } from "../types";
+import { ImportPreview, LibraryInfo, SyncConflict, formatRelativeTime } from "../types";
+import { ImportReview } from "./ImportReview";
 
 interface LibrariesViewProps {
   libraries: LibraryInfo[];
   conflicts: SyncConflict[];
   onDeleteLibrary: (libraryId: string) => void;
-  onRenameLibrary: (libraryId: string, name: string) => void;
+  onRenameLibrary: (libraryId: string, name: string, fileName: string) => void;
+  preview: ImportPreview | null;
+  onConfirmImport: (filePath: string, stripConflictingHotkeys: boolean) => void;
+  onDiscardPreview: () => void;
   onExportLibrary: (libraryId: string) => void;
   onResolveConflict: (
     localId: string,
@@ -20,20 +24,29 @@ export function LibrariesView({
   conflicts,
   onDeleteLibrary,
   onRenameLibrary,
+  preview,
+  onConfirmImport,
+  onDiscardPreview,
   onExportLibrary,
   onResolveConflict,
 }: LibrariesViewProps) {
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; name: string; file: string } | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const saveName = () => {
     const name = renaming?.name.trim();
-    if (!renaming || !name) return;
-    onRenameLibrary(renaming.id, name);
+    const file = renaming?.file.trim();
+    if (!renaming || !name || !file) return;
+    onRenameLibrary(renaming.id, name, file);
     setRenaming(null);
   };
 
   return (
     <>
+      {preview && (
+        <ImportReview preview={preview} onConfirm={onConfirmImport} onDiscard={onDiscardPreview} />
+      )}
+
       <div className="section-head" style={{ marginBottom: 0 }}>
         <div className="section-title">
           <h2>Local & mirrored libraries</h2>
@@ -63,7 +76,18 @@ export function LibrariesView({
                       autoFocus
                       aria-label={`New name for ${lib.name}`}
                       value={renaming.name}
-                      onChange={(e) => setRenaming({ id: lib.id, name: e.target.value })}
+                      onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setRenaming(null);
+                      }}
+                    />
+                    <input
+                      className="mono"
+                      aria-label={`New file name for ${lib.name}`}
+                      title="File name, without .json"
+                      spellCheck={false}
+                      value={renaming.file}
+                      onChange={(e) => setRenaming({ ...renaming, file: e.target.value })}
                       onKeyDown={(e) => {
                         if (e.key === "Escape") setRenaming(null);
                       }}
@@ -99,9 +123,9 @@ export function LibrariesView({
                     <button
                       type="button"
                       className="icon-button"
-                      title="Rename library"
+                      title="Rename library or its file"
                       aria-label={`Rename ${lib.name}`}
-                      onClick={() => setRenaming({ id: lib.id, name: lib.name })}
+                      onClick={() => setRenaming({ id: lib.id, name: lib.name, file: lib.id })}
                     >
                       <Edit3 size={14} />
                     </button>
@@ -115,19 +139,45 @@ export function LibrariesView({
                   >
                     <Upload size={14} />
                   </button>
-                  {libraries.length > 1 && !isConflict && (
+                  {!isConflict && (
                     <button
                       type="button"
                       className="icon-button danger"
                       title="Delete library"
                       aria-label={`Delete ${lib.name}`}
-                      onClick={() => onDeleteLibrary(lib.id)}
+                      onClick={() => setDeletingId(lib.id)}
                     >
                       <Trash2 size={14} />
                     </button>
                   )}
                 </div>
               </div>
+              {deletingId === lib.id && (
+                <div className="alert-banner warning" role="alertdialog" aria-label="Confirm deletion">
+                  <div>
+                    <strong>Delete "{lib.name}"?</strong>
+                    <p>
+                      Its {lib.macros.length} macro{lib.macros.length === 1 ? "" : "s"} are removed on every
+                      synced computer. A backup stays on this one.
+                    </p>
+                  </div>
+                  <div className="alert-actions">
+                    <button type="button" className="secondary" onClick={() => setDeletingId(null)}>
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="danger-btn"
+                      onClick={() => {
+                        setDeletingId(null);
+                        onDeleteLibrary(lib.id);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              )}
             </article>
           );
         })}

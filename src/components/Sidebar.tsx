@@ -1,4 +1,4 @@
-import { BarChart3, Cloud, Command, Library, Settings2, Share2 } from "lucide-react";
+import { BarChart3, Cloud, Command, Library, Settings2 } from "lucide-react";
 import logoMark from "../../brand/logo-mark-dark.png";
 import { NavTab } from "../types";
 
@@ -65,17 +65,6 @@ export function Sidebar({
                 {conflictCount}
               </span>
             )}
-          </button>
-
-          <button
-            type="button"
-            className={`nav-item ${activeTab === "Community" ? "active" : ""}`}
-            onClick={() => onSelectTab("Community")}
-            aria-current={activeTab === "Community" ? "page" : undefined}
-          >
-            <Share2 />
-            <span>Community</span>
-            <span className="nav-pill">Preview</span>
           </button>
         </nav>
       </div>

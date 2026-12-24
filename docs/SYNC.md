@@ -20,3 +20,7 @@ Local libraries live in the application data `libraries/` directory as readable 
 ## Usage statistics
 
 Each computer keeps its counts in `stats.json` in app data and publishes them to `stats/<device id>.json` in the sync folder. A computer writes only its own file, so there are no conflicts; the Dashboard adds the files together. A file holds the computer's name, macro ids and names, per hour the runs, failures and characters typed, for 400 days, and all-time totals per macro. It never holds macro text. Disconnecting the folder leaves the files there.
+
+## Renaming and deleting libraries
+
+Renaming a library's file changes its `id`. Sync sees the old file removed and a new one added, so other computers follow. A rename is refused while that library has a conflict or the new file name is taken. Deleting a library saves a copy under `backups/` first, and deleting the only one leaves an empty library so the folder is never emptied.

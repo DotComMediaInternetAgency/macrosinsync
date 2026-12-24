@@ -26,9 +26,9 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 use crate::model::{
-    build_sync_conflicts, find_hotkey_conflict, inspect_raw_library_json, normalize_hotkey,
-    now_millis, validate_macro, Action, ImportPreview, Library, LoadIssue, MacroDef, SyncConflict,
-    CURRENT_SCHEMA_VERSION, MAX_IMPORT_BYTES,
+    build_sync_conflicts, find_hotkey_conflict, inspect_raw_library_json, is_file_safe_id,
+    normalize_hotkey, now_millis, validate_macro, Action, ImportPreview, Library, LoadIssue,
+    MacroDef, SyncConflict, CURRENT_SCHEMA_VERSION, MAX_IMPORT_BYTES,
 };
 use crate::platform::{
     native_driver, parse_key_chord, LoginItemStatus, PermissionsStatus, PlatformDriver,
@@ -818,28 +818,66 @@ fn create_library(
 fn rename_library(
     library_id: String,
     name: String,
+    file_name: String,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Snapshot, String> {
-    let trimmed = name.trim();
-    if trimmed.is_empty() {
+    let name = name.trim();
+    if name.is_empty() {
         return Err("Library name cannot be empty.".into());
     }
-    // A sync copy goes away once its conflict is resolved.
-    if library_id.ends_with("-incoming") {
+    let new_id = file_name.trim().trim_end_matches(".json").to_string();
+    // A sync copy goes away once its conflict is resolved, and it needs the
+    // original's file name until then.
+    let incoming = format!("{library_id}-incoming");
+    let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
+    if library_id.ends_with("-incoming") || libs.iter().any(|l| l.id == incoming) {
         return Err("Resolve the conflict before renaming this library.".into());
     }
-    let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
-    let library = libs
-        .iter_mut()
-        .find(|l| l.id == library_id)
+    let position = libs
+        .iter()
+        .position(|l| l.id == library_id)
         .ok_or("Library not found.")?;
-    library.name = trimmed.to_string();
+    if new_id != library_id {
+        if !is_file_safe_id(&new_id) {
+            return Err("A file name can use letters, numbers, - and _ (up to 64).".into());
+        }
+        // macOS and Windows treat "Work" and "work" as the same file.
+        let in_folder = state
+            .sync_path
+            .lock()
+            .map_err(|e| e.to_string())?
+            .as_ref()
+            .is_some_and(|folder| library_file_path(folder, &new_id).exists());
+        if in_folder || libs.iter().any(|l| l.id.eq_ignore_ascii_case(&new_id)) {
+            return Err(format!(
+                "'{new_id}.json' is already used (a change of capitals only is not possible)."
+            ));
+        }
+    }
+    let mut library = libs[position].clone();
+    library.id = new_id.clone();
+    library.name = name.to_string();
     library.updated_at_ms = Some(now_millis());
-    write_state_library(&state, library)?;
+    write_state_library(&state, &library)?;
+    if new_id != library_id {
+        // Sync sees the old file gone and the new one added.
+        remove_state_library(&state, &library_id)?;
+    }
+    libs[position] = library;
     drop(libs);
     after_change(&app);
+    refresh_hotkeys(&app);
     Ok(snapshot(&state))
+}
+
+/// Keeps a copy of a library that is about to be deleted.
+fn back_up_library(root: &Path, library: &Library) -> Result<(), String> {
+    let folder = root.parent().unwrap_or(root).join("backups");
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let file = folder.join(format!("deleted-{}-{}.json", library.id, now_millis()));
+    let bytes = serde_json::to_vec_pretty(library).map_err(|e| e.to_string())?;
+    fs::write(file, bytes).map_err(|e| format!("Could not back up the library: {e}"))
 }
 
 #[tauri::command]
@@ -852,7 +890,24 @@ fn delete_library(
     let Some(pos) = libs.iter().position(|l| l.id == library_id) else {
         return Err("Library not found.".into());
     };
+    back_up_library(&state.root, &libs[pos])?;
     let removed = libs.remove(pos);
+    // Never leave none: an emptied sync folder is refilled by the other
+    // computers, which would bring the deleted library back.
+    if !libs.iter().any(|l| !l.id.ends_with("-incoming")) {
+        let empty = Library {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            id: slug("lib"),
+            name: "My Macros".into(),
+            author: None,
+            version: Some("1.0.0".into()),
+            updated_at_ms: Some(now_millis()),
+            macros: vec![],
+            source: "local".into(),
+        };
+        write_state_library(&state, &empty)?;
+        libs.push(empty);
+    }
     for m in &removed.macros {
         unregister_hotkey_safe(&app, &m.hotkey);
     }
@@ -1573,7 +1628,8 @@ fn confirm_import_library(
             .unwrap_or_else(|| "Library failed validation.".into()));
     }
     let mut lib = preview.library.ok_or("No library parsed")?;
-    if lib.id.trim().is_empty() || existing.iter().any(|l| l.id == lib.id) {
+    // The id becomes a file name, so one from a file is not trusted.
+    if !is_file_safe_id(&lib.id) || existing.iter().any(|l| l.id.eq_ignore_ascii_case(&lib.id)) {
         lib.id = slug("imported");
     }
     lib.source = "imported".into();

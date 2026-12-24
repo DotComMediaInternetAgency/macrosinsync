@@ -405,6 +405,21 @@ mod tests {
     }
 
     #[test]
+    fn a_renamed_file_replaces_the_old_one_on_the_other_computer() {
+        let (dir, folder, mut a, mut b) = pair("rename");
+        a.delete("desk");
+        a.save("office", "Desk");
+        a.sync(&folder);
+        assert!(!library_file_path(&folder, "desk").exists());
+        assert!(library_file_path(&folder, "office").exists());
+        b.sync(&folder);
+        assert!(!library_file_path(&b.root, "desk").exists());
+        assert!(library_file_path(&b.root, "office").exists());
+        assert_eq!(b.names(), ["Desk", "Other"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn changes_on_both_computers_conflict_until_resolved() {
         let (dir, folder, mut a, mut b) = pair("conflict");
         a.save("desk", "From A");

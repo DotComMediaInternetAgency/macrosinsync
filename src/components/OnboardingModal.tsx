@@ -6,7 +6,7 @@ import {
   Command,
   Play,
   Plus,
-  Share2,
+  Download,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -231,7 +231,7 @@ export function OnboardingModal({
               <div className="onboarding-copy">
                 <h2 id="onboarding-title">Share libraries safely & get started</h2>
                 <p>
-                  In <strong>Community</strong>, you can export your libraries or inspect shared <code>.json</code> files—seeing author metadata, every action step, and shortcut collisions—before importing. Imported macros never run automatically.
+                  In <strong>Libraries</strong>, you can export your libraries or import shared <code>.json</code> files, seeing every macro step and shortcut collision first. Imported macros never run automatically.
                 </p>
                 <div className="onboarding-quick-actions">
                   <button
@@ -248,11 +248,11 @@ export function OnboardingModal({
                     type="button"
                     className="secondary"
                     onClick={() => {
-                      onNavigateTab("Community");
+                      onNavigateTab("Libraries");
                       onClose();
                     }}
                   >
-                    <Share2 size={14} /> Inspect a library file
+                    <Download size={14} /> Import a library
                   </button>
                   <button
                     type="button"

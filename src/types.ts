@@ -155,7 +155,7 @@ export interface MacroRunEvent {
   message: string;
 }
 
-export type NavTab = "Dashboard" | "My Macros" | "Libraries" | "Community" | "Settings";
+export type NavTab = "Dashboard" | "My Macros" | "Libraries" | "Settings";
 
 export function actionTitle(action: Action): string {
   switch (action.kind) {

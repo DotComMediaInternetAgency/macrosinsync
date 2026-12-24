@@ -19,7 +19,7 @@ flowchart LR
 
 | Layer | Ownership |
 | --- | --- |
-| `src/` | Shared React UI (`Sidebar`, `MacroWorkspace`, `LibrariesView`, `MacroEditorModal`, `CommunityView`, `SettingsView`), CSS tokens, and Tauri IPC bindings. |
+| `src/` | Shared React UI (`Sidebar`, `MacroWorkspace`, `LibrariesView`, `MacroEditorModal`, `ImportReview`, `SettingsView`), CSS tokens, and Tauri IPC bindings. |
 | `src-tauri/src/lib.rs` | App lifecycle, Tauri IPC commands, global shortcut registration/dispatch, atomic writes, and backup/sync orchestration. |
 | `src-tauri/src/model.rs` | Versioned macro and library structs (`schema_version: 1`), action/size/delay validation, collision checks, import inspection, and conflict diffs. |
 | `src-tauri/src/platform/` | Native `PlatformDriver` adapters (`macos.rs` and `windows.rs`) for OS permissions, key/text injection, monitor enumeration, and window control. |

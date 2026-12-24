@@ -6,7 +6,7 @@ Use this document with [STANDARDS.md](STANDARDS.md), [BRAND_GUIDELINES.md](BRAND
 
 - `src/` owns shared presentation and interaction state:
   - `src/types.ts`: shared TypeScript types aligned with Rust `Snapshot`, `ImportPreview`, `SyncConflict`, and `PermissionsStatus`.
-  - `src/components/`: modular views (`Sidebar`, `MacroWorkspace`, `LibrariesView`, `MacroEditorModal`, `CommunityView`, `SettingsView`, `OnboardingModal`).
+  - `src/components/`: modular views (`Sidebar`, `MacroWorkspace`, `LibrariesView`, `MacroEditorModal`, `ImportReview`, `SettingsView`, `OnboardingModal`).
   - `src/App.tsx`: Tauri IPC orchestration, event listeners (`macros-updated`, `macro-executed`, window-focus permission recheck), and honest browser preview fallback.
 - `src-tauri/src/model.rs` owns versioned library/macro structs (`schema_version: 1`), size/delay/action validation, key-collision checks, raw JSON import inspection, and sync-conflict diff construction.
   - `src-tauri/src/platform/` owns native OS integration behind `PlatformDriver`:

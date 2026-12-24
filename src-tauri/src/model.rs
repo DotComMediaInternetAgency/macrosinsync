@@ -206,6 +206,16 @@ pub enum SyncStep {
     Conflict,
 }
 
+/// Whether `id` is safe as a file name, here and on every computer that syncs.
+pub fn is_file_safe_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && !id.ends_with("-incoming")
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 /// Whether two copies hold the same content, whenever and wherever they were saved.
 pub fn same_content(a: &Library, b: &Library) -> bool {
     a.schema_version == b.schema_version
@@ -525,6 +535,24 @@ mod tests {
             updated_at_ms: Some(1_700_000_000_000),
             macros,
             source: "local".into(),
+        }
+    }
+
+    #[test]
+    fn library_ids_cannot_leave_the_library_folder() {
+        for id in ["macboss", "lib-1798", "My_Macros"] {
+            assert!(is_file_safe_id(id), "{id}");
+        }
+        for id in [
+            "",
+            "../x",
+            "a/b",
+            "a\\b",
+            "con.json",
+            "x-incoming",
+            "two words",
+        ] {
+            assert!(!is_file_safe_id(id), "{id}");
         }
     }
 

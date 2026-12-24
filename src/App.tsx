@@ -11,7 +11,6 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { CommunityView } from "./components/CommunityView";
 import { LibrariesView } from "./components/LibrariesView";
 import { MacroEditorModal } from "./components/MacroEditorModal";
 import { MacroWorkspace } from "./components/MacroWorkspace";
@@ -116,11 +115,6 @@ const TAB_HEADERS: Record<
     title: "Libraries & Sync Conflicts",
     subtitle:
       "Inspect portable JSON library files and reconcile sync copies without silent overwrites.",
-  },
-  Community: {
-    title: "Community",
-    subtitle:
-      "Share and inspect portable macro libraries as plain JSON files before adding them to your desk.",
   },
   Settings: {
     title: "Settings",
@@ -309,7 +303,7 @@ export default function App() {
     const preview = await runCommand<ImportPreview | null>("inspect_import_file");
     if (preview) {
       setImportPreview(preview);
-      setTab("Community");
+      setTab("Libraries");
     }
   }
 
@@ -408,14 +402,14 @@ export default function App() {
                 </>
               )}
               {tab === "Libraries" && (
-                <button type="button" className="primary" onClick={() => setShowNewLibrary(true)}>
-                  <FolderPlus size={15} /> New library
-                </button>
-              )}
-              {tab === "Community" && (
-                <button type="button" className="primary" onClick={() => void handleInspectImport()}>
-                  <Download size={15} /> Import a library file
-                </button>
+                <>
+                  <button type="button" className="secondary" onClick={() => void handleInspectImport()}>
+                    <Download size={15} /> Import library
+                  </button>
+                  <button type="button" className="primary" onClick={() => setShowNewLibrary(true)}>
+                    <FolderPlus size={15} /> New library
+                  </button>
+                </>
               )}
               {tab === "Settings" && settingsPage === "sync" && (
                 <button
@@ -501,9 +495,14 @@ export default function App() {
             <LibrariesView
               libraries={snapshot.libraries}
               conflicts={snapshot.conflicts}
-              onRenameLibrary={(libraryId, name) =>
-                void runCommand("rename_library", { libraryId, name }, "Library renamed")
+              onRenameLibrary={(libraryId, name, fileName) =>
+                void runCommand("rename_library", { libraryId, name, fileName }, "Library renamed")
               }
+              preview={importPreview}
+              onConfirmImport={(filePath, stripConflictingHotkeys) =>
+                void handleConfirmImport(filePath, stripConflictingHotkeys)
+              }
+              onDiscardPreview={() => setImportPreview(null)}
               onDeleteLibrary={(libraryId) =>
                 void runCommand("delete_library", { libraryId }, "Library removed")
               }
@@ -517,21 +516,6 @@ export default function App() {
                   "Sync conflict resolved",
                 )
               }
-            />
-          )}
-
-          {tab === "Community" && (
-            <CommunityView
-              libraries={snapshot.libraries}
-              preview={importPreview}
-              onExportLibrary={(libraryId) =>
-                void runCommand("export_library", { libraryId }, "Library exported")
-              }
-              onInspectImport={() => void handleInspectImport()}
-              onConfirmImport={(filePath, stripConflictingHotkeys) =>
-                void handleConfirmImport(filePath, stripConflictingHotkeys)
-              }
-              onDiscardPreview={() => setImportPreview(null)}
             />
           )}
 
