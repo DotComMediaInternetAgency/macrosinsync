@@ -2,11 +2,13 @@
 
 ## [Unreleased]
 
+For Macs with Apple silicon. This build is not notarised by Apple: on a first install, try to open it, then choose **Open Anyway** under System Settings → Privacy & Security.
+
 ### Added
 
 - A shortcut can be changed for this computer only, while the macro stays in sync.
 - Numpad keys can be used in shortcuts, separate from the number row.
-- Statistics shared between your computers can be encrypted, under Settings → Sync.
+- Statistics shared between your computers can be encrypted, under Settings → Sync. On macOS the key is kept in a file in app data that only your user account can read.
 - A Community page shows a team's encrypted statistics, from a `team` folder you can share on its own, with Overview, Members and Manage tabs and each member's own figures.
 - The team's creator can rename it, remove members, issue a new invite code and delete the team. Your name in a team starts as your computer's name.
 
