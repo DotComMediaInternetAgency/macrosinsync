@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-24
+
 For Macs with Apple silicon. This build is not notarised by Apple: on a first install, try to open it, then choose **Open Anyway** under System Settings → Privacy & Security.
 
 ### Added
