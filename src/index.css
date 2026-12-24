@@ -1273,10 +1273,12 @@ kbd,
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(8, 8, 7, 0.76);
+  /* A light tint, so what is behind stays visible through the blur. */
+  background: rgba(8, 8, 7, 0.28);
   display: grid;
   place-items: center;
-  backdrop-filter: blur(5px);
+  backdrop-filter: blur(7px) saturate(160%);
+  -webkit-backdrop-filter: blur(7px) saturate(160%);
   z-index: 40;
   padding: 20px;
 }
@@ -1833,7 +1835,7 @@ kbd,
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
 }
 /* Dialogs sit over content, so they need a nearly solid back. */
-:root[data-theme="glass"] :is(.modal, .dialog, .toast, [role="dialog"]) {
+:root[data-theme="glass"] :is(.modal, .dialog, .toast) {
   background-color: rgba(30,36,78,0.94);
   backdrop-filter: blur(30px) saturate(160%);
   -webkit-backdrop-filter: blur(30px) saturate(160%);

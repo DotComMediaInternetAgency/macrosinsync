@@ -50,3 +50,7 @@ Headings have no eyebrow text above them. Actions for a page sit in its header: 
 ## Buttons
 
 Every button with a text label also has a Lucide icon before it. Icon-only buttons carry an `aria-label` and a tooltip.
+
+## Pop-up backdrop
+
+The backdrop (`.overlay`) is a light tint with a blur, never a solid fill, so the page stays visible behind a pop-up in every theme. Only the pop-up itself is nearly solid.
