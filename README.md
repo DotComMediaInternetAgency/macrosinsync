@@ -1,6 +1,18 @@
 # Macros in Sync
 
-**A cross-platform desktop app for creating, running, organizing, and sharing personal macros.**
+**Your text macros and shortcuts on macOS and Windows, kept in step through your own cloud folder.** No account and no server: libraries are readable JSON files that stay on your computers.
+
+<img src="brand/concepts/keycap-monogram/app-icon-dark.png" alt="Macros in Sync icon" width="128">
+
+> **Status: early development, not yet released.** The macOS source compiles and its unit tests pass. The app has not been run end to end, and only the Windows platform adapter, not the whole app, has been compiled for Windows.
+
+## Install
+
+There are no downloads yet. Releases will appear on the [Releases](https://github.com/DotComMediaInternetAgency/macrosinsync/releases) page for macOS 13 or later and Windows 10 22H2 or 11. The apps will not be signed by Apple or Microsoft, so the first start will show a warning.
+
+## Security
+
+Macros type into whichever app is focused, so inspect imported libraries before running them. Libraries, including their text, are **stored unencrypted** and copied to any sync folder you choose: do not put passwords or keys in macros. The only network requests the app makes itself are update checks to GitHub. See [SECURITY.md](SECURITY.md).
 
 Macros in Sync is a Tauri desktop application for macOS and Windows. It stores versioned macro libraries as readable JSON, registers global shortcuts with an interactive chord recorder, checks live OS permissions, mirrors libraries into a user-selected cloud folder with guided sync-conflict review, and lets users inspect portable library files before importing.
 
@@ -13,8 +25,11 @@ Macros in Sync is a Tauri desktop application for macOS and Windows. It stores v
 | Macro actions | Available | Create, reorder, and execute `type_text`, `key_press` (named keys and modifier chords), `delay`, and `window_action` (`maximize`, `restore`, `move_next_monitor`) steps sequentially. |
 | Global shortcuts | Available | Record modifier + key chords in the macro editor (with `Escape` to cancel and duplicate detection), persist shortcuts in library JSON, and trigger execution via Tauri global shortcuts. |
 | Native OS permissions & adapters | Available | macOS checks `AXIsProcessTrusted()` / `CGPreflightListenEventAccess()`, requests access, and opens System Settings privacy panes; Windows uses Win32 `SendInput`, `EnumDisplayMonitors`, `ShowWindow`, and `SetWindowPos`. |
-| Cloud folder sync | Available | Detect local OneDrive, Dropbox, Google Drive, and MEGA folders (plus running client process & writability) or pick a custom folder; sync at startup, on demand, and via a background folder watcher (`4s` poll); preserve configured paths if offline; register non-colliding remote hotkeys; mirror writes atomically; and resolve `(sync copy)` conflicts with timestamped local backups. |
+| Cloud folder sync | Available | Detect local OneDrive, Dropbox, Google Drive, and MEGA folders (plus running client process & writability) or pick a custom folder; apply one-sided changes and flag two-sided ones, at startup, on demand, and via a background folder watcher (`4s` poll); preserve configured paths if offline; register non-colliding remote hotkeys; mirror writes atomically; and resolve `(sync copy)` conflicts with timestamped local backups. |
 | Community libraries | File sharing | Export libraries and inspect `.json` files (author, version, complete action sequence, shortcut collisions, unsupported actions) before importing for manual execution. Hosted online discovery needs a separate service. |
+| Background and login | Available | Optional launch at login, hidden start, one running copy, shortcuts re-registered after sleep or unlock, and **Pause shortcuts**. |
+| Notifications | Available | Failed macros, lost Accessibility permission and sync conflicts, without macro text. |
+| Updates | Needs a signing key and a published release | Signed updates from GitHub releases with **Check for updates** and **Install automatically**. |
 | System tray integration | Available | Native macOS menu bar template (`brand/concepts/keycap-monogram/menubar-template-32.png`) and Windows tray symbol (`brand/concepts/keycap-monogram/symbol-on-dark-32.png`) with `Open Workspace`, `Sync Now`, `Settings...`, and `Quit`, keeping global hotkeys and sync active when the window is hidden. |
 
 ## Documentation
@@ -27,6 +42,7 @@ Macros in Sync is a Tauri desktop application for macOS and Windows. It stores v
 - [Community](docs/COMMUNITY.md) — inspect-before-import file exchange and future service contract.
 - [Security](docs/SECURITY.md) — execution safeguards and OS permission gates.
 - [macOS](docs/PLATFORM_MACOS.md) and [Windows](docs/PLATFORM_WINDOWS.md) — native adapter APIs and platform notes.
+- [Releasing and updates](docs/RELEASING.md) and [changelog](CHANGELOG.md).
 - [Standards](docs/STANDARDS.md), [developer instructions](docs/DEVELOPER_INSTRUCTIONS.md), and [development](docs/DEVELOPMENT.md).
 
 ## Project structure
@@ -40,3 +56,9 @@ Three keyboard-first PNG icon directions, including light/dark app icons, surfac
 ## Permissions and operation boundary
 
 Macro execution simulates keyboard input and repositions windows, which requires macOS Accessibility permission (and optionally Input Monitoring for low-level listeners). Windows uses standard desktop `SendInput` / Win32 window APIs subject to UIPI elevation boundaries. Review imported library contents before running them; the app does not execute arbitrary shell scripts. Build, package, install, launch, release, and runtime operations are externally managed by default under workspace policy; source and documentation changes do not authorize those operations.
+
+Linux is not supported.
+
+## License
+
+[MIT](LICENSE).

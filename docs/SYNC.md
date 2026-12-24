@@ -6,8 +6,11 @@ Local libraries live in the application data `libraries/` directory as readable 
 
 ## Current behavior
 
-- **Folder selection & config**: Selecting a provider or custom folder creates a `Macros in Sync` subfolder, persists the selection and `last_sync_ms` in `sync-folder.json` atomically (`*.tmp` + `rename`), and supports disconnecting via `clear_sync_folder` without removing local libraries. `detect_providers` reports folder existence, writability, and whether the provider's desktop client process is running. If a configured folder is temporarily offline/missing on startup, `sync_path` is preserved and `sync_error` / `load_issues` alert the user without deleting local data.
-- **Startup, on-demand & background sync**: Reads remote library files at startup, on **Sync now**, and via a pure-Rust background watcher (`start_sync_watcher`, polling file metadata every `4s` without spawning shell processes), registers non-colliding global shortcuts for newly merged remote libraries, mirrors local writes/deletions atomically into the sync folder when reachable, and surfaces malformed JSON files via `load_issues` without discarding local data.
+- **Folder selection & config**: Selecting a provider or custom folder creates a `Macros in Sync` subfolder and records it in `sync-folder.json`. Disconnecting keeps local libraries. A folder that is offline is left alone.
+- **When it runs**: at startup, after every local change, on **Sync now**, and when the watcher (`4s` poll) sees the folder change.
+- **Three-way merge**: `sync-base.json`, local to each computer, holds the copy of each library both sides last agreed on. A change or deletion on one side is applied to the other, after a backup. Changes on both sides become a conflict. An edit wins over a deletion.
+- **Safeguards**: files that cannot be parsed (for example half downloaded) are never treated as deletions. A folder with no libraries at all is filled again rather than emptying this computer, so deleting your only library may not propagate. Sync copies stay local.
+- **First connection**: with no history, libraries that differ under the same ID are a conflict, and a new computer's unmodified starter library is added to the folder if it is not there.
 - **Guided conflict review**: When a local and remote library share the same `id` with different content (ignoring `updated_at_ms`), both are retained by creating `<id>-incoming` (`"{name} (sync copy)"`). The **Libraries & Sync Conflicts** view compares macros side-by-side and lets the user resolve via **Keep local**, **Promote sync copy**, or **Keep both**, writing timestamped backups of both files to `backups/` before applying any change.
 
 ## Future sync enhancements

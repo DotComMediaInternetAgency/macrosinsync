@@ -8,10 +8,14 @@ The shared Rust core (`model.rs`, `lib.rs`) owns macro validation, persistence, 
 - **Keyboard & text injection**: Uses `SendInput` with `KEYEVENTF_UNICODE` (and `VK_RETURN` for newlines) for `inject_text`, and `MapVirtualKeyW` + `SendInput` (including `KEYEVENTF_EXTENDEDKEY` for navigation and Windows keys) for `inject_key_chord`.
 - **Window & monitor control**: Uses `GetForegroundWindow`, `ShowWindow` (`SW_MAXIMIZE`, `SW_RESTORE`), `EnumDisplayMonitors` + `GetMonitorInfoW` (`rcWork` work areas so taskbars are respected), `MonitorFromWindow`, `GetWindowRect`, and `SetWindowPos` for `maximize`, `restore`, and `move_next_monitor`. Returns explicit errors when no foreground window is active or only one monitor is attached.
 
+## Input, login and background
+
+Typing waits for modifiers to be released (`GetAsyncKeyState`). Launch at login is a `HKCU` Run entry with `--login`, which starts hidden; a switch-off in Task Manager (`StartupApproved`) is reported as needing approval. Notifications use `tauri-plugin-notification`. The installer is per-machine NSIS.
+
 ## Provider folders & tray behavior
 
 Uses `%OneDrive%` when set and standard `%USERPROFILE%` paths (`OneDrive`, `Dropbox`, `Google Drive`, `MEGA`) as suggestions, checks folder writability and running sync processes via native Win32 `CreateToolhelp32Snapshot`, and lets users pick any custom folder. Closing the window hides to the Windows notification area using `brand/concepts/keycap-monogram/symbol-on-dark-32.png` so global hotkeys and folder sync remain active. This is the light mark on a transparent background for contrast on the dark Windows tray surface; see [Brand and Asset Guidelines](BRAND_GUIDELINES.md).
 
 ## Current status
 
-The Tauri shell, shared UI, and `windows.rs` adapter are implemented in source. Windows compilation, NSIS/MSI packaging, and runtime verification across Windows 10/11 and UIPI contexts remain externally managed.
+The Tauri shell, shared UI, and `windows.rs` adapter are implemented in source. The platform adapter cross-compiles for `x86_64-pc-windows-msvc`. The whole app has not been built on Windows, and packaging and runtime behaviour are not yet verified.

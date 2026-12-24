@@ -1,10 +1,10 @@
 # Macros in Sync Agent Guidelines
 
-Follow the workspace rules in `../AGENTS.md` and the project contract in [`docs/DEVELOPER_INSTRUCTIONS.md`](docs/DEVELOPER_INSTRUCTIONS.md).
+Follow the workspace rules in `../AGENTS.md` where that file exists, and the project contract in [`docs/DEVELOPER_INSTRUCTIONS.md`](docs/DEVELOPER_INSTRUCTIONS.md).
 
 ## Build, install, and runtime boundary
 
-Build, package, install, launch, release, and runtime operations are externally managed by default. User authorization for one named operation does not authorize adjacent operations. Keep work to source, configuration, and documentation unless the user explicitly authorizes a specific external operation. Do not add a local build/install script or imply that documentation commands authorize a build.
+Build, package, install, launch, release, and runtime operations are externally managed by default. User authorization for one named operation does not authorize adjacent operations. Keep work to source, configuration, and documentation unless the user explicitly authorizes a specific external operation. The repository-owned scripts (`scripts/release.mjs`, `scripts/install-macos.sh`, `scripts/install-windows.ps1`) run only on an explicit request; do not add other build/install scripts or imply that documentation commands authorize a build.
 
 ## Architecture & Platform Invariants
 
@@ -14,6 +14,21 @@ Build, package, install, launch, release, and runtime operations are externally 
 - On macOS, check `AXIsProcessTrusted()` and `CGPreflightListenEventAccess()` before reporting granted permissions or injecting input; provide direct System Settings deep links when missing.
 - On Windows, use native Win32 `SendInput`, `EnumDisplayMonitors`, `ShowWindow`, `SetWindowPos`, and `CreateToolhelp32Snapshot` rather than spawning recurring shell processes.
 - Keep tray/Dock restore flows using `restore_window_logged` (macOS `app.show()`, unminimize, show, focus) and never run shell processes inside the background sync watcher.
+
+## Background, input and update invariants
+
+- Post macOS input at the session event tap and wait for shortcut modifiers to be released before typing. HID-tap events look like physical input to tools such as InputInSync.
+- Global shortcuts go through `refresh_hotkeys` / `register_hotkey_safe`, which respect **Pause shortcuts** and never bind `-incoming` sync copies.
+- Sync only through `sync::reconcile`. Do not write to or delete from the sync folder anywhere else.
+- Launch at login shows the status the system reports and is never switched on without the user asking.
+- Never restart or install an update while a macro is typing. Never put macro text in notifications or logs.
+
+## Releases
+
+- Change the version only with the owner's confirmation; a bump is `+0.0.1` unless they name another.
+- Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`.
+- Release only on an explicit request, following `docs/RELEASING.md`. Never run CI on GitHub.
+- The repository is public: commit with a GitHub no-reply email, and never commit keys, certificates, real paths, device names or personal macros.
 
 ## Documentation invariants
 
@@ -27,4 +42,5 @@ Build, package, install, launch, release, and runtime operations are externally 
 
 ## Static Verification
 
-- Run `npm run typecheck` (`tsc --noEmit`) after TypeScript/UI edits; Rust/Tauri compilation and runtime verification remain externally managed unless explicitly authorized.
+- Run `npm run typecheck` (`tsc --noEmit`) after TypeScript/UI edits; Rust/Tauri compilation, `cargo test`, and runtime verification remain externally managed unless explicitly authorized.
+- Keep unit tests in `src-tauri/src/model.rs` and `src-tauri/src/platform/mod.rs` updated whenever macro validation, import inspection, sync conflict diffing, or key-chord parsing changes.

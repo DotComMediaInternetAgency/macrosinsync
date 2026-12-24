@@ -7,7 +7,14 @@ import {
   ShieldCheck,
   Unlink,
 } from "lucide-react";
-import { PermissionsStatus, Provider, formatRelativeTime } from "../types";
+import {
+  PermissionsStatus,
+  Provider,
+  Snapshot,
+  UpdateStatus,
+  formatRelativeTime,
+} from "../types";
+import { describeUpdate } from "./UpdateBanner";
 
 interface SettingsViewProps {
   providers: Provider[];
@@ -22,6 +29,20 @@ interface SettingsViewProps {
   onRequestPermission: (kind: string) => void;
   onOpenPermissionSettings: (kind: string) => void;
   onRefreshPermissions: () => void;
+  hostOs: string;
+  launchAtLogin: Snapshot["launch_at_login"];
+  shortcutsPaused: boolean;
+  notificationsEnabled: boolean;
+  notificationPermission: Snapshot["notification_permission"];
+  checkUpdates: boolean;
+  installUpdates: boolean;
+  update: UpdateStatus | null;
+  onSetLaunchAtLogin: (enabled: boolean) => void;
+  onOpenLoginItems: () => void;
+  onSetShortcutsPaused: (paused: boolean) => void;
+  onSetNotifications: (enabled: boolean) => void;
+  onSetUpdateSettings: (check: boolean, install: boolean) => void;
+  onCheckForUpdates: () => void;
 }
 
 export function SettingsView({
@@ -37,6 +58,20 @@ export function SettingsView({
   onRequestPermission,
   onOpenPermissionSettings,
   onRefreshPermissions,
+  hostOs,
+  launchAtLogin,
+  shortcutsPaused,
+  notificationsEnabled,
+  notificationPermission,
+  checkUpdates,
+  installUpdates,
+  update,
+  onSetLaunchAtLogin,
+  onOpenLoginItems,
+  onSetShortcutsPaused,
+  onSetNotifications,
+  onSetUpdateSettings,
+  onCheckForUpdates,
 }: SettingsViewProps) {
   const isMac = permissions.host_os === "macos";
 
@@ -225,9 +260,108 @@ export function SettingsView({
           <div className="invariant-row">
             <Monitor size={15} />
             <span>
-              Window controls use native {isMac ? "CGDisplay / System Events" : "Win32 ShowWindow / SetWindowPos"} adapters.
+              Window controls use native {isMac ? "CGDisplay / Accessibility" : "Win32 ShowWindow / SetWindowPos"} adapters.
             </span>
           </div>
+        </div>
+      </section>
+
+      <section className="card-panel" aria-label="Startup and background">
+        <span className="eyebrow">General</span>
+        <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>Startup & Background</h2>
+
+        <label className="setting-row">
+          <span>
+            <strong>Launch at login</strong>
+            <small>Starts hidden in the menu bar or notification area.</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={launchAtLogin === "on"}
+            onChange={(event) => onSetLaunchAtLogin(event.target.checked)}
+          />
+        </label>
+        {launchAtLogin === "needs_approval" && (
+          <div className="perm-card">
+            <span>Switched off in system settings.</span>
+            <button type="button" className="secondary" onClick={onOpenLoginItems}>
+              Open Settings
+            </button>
+          </div>
+        )}
+
+        <label className="setting-row">
+          <span>
+            <strong>Pause shortcuts</strong>
+            <small>Releases every global shortcut until you resume.</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={shortcutsPaused}
+            onChange={(event) => onSetShortcutsPaused(event.target.checked)}
+          />
+        </label>
+
+        <label className="setting-row">
+          <span>
+            <strong>Notifications</strong>
+            <small>
+              {notificationPermission === "denied"
+                ? "Blocked in system settings."
+                : hostOs === "windows"
+                  ? "Failed macros and sync conflicts. Also controlled in Windows Settings."
+                  : "Failed macros, lost permission and sync conflicts."}
+            </small>
+          </span>
+          <input
+            type="checkbox"
+            checked={notificationsEnabled}
+            onChange={(event) => onSetNotifications(event.target.checked)}
+          />
+        </label>
+      </section>
+
+      <section className="card-panel" aria-label="Updates">
+        <span className="eyebrow">Updates</span>
+        <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>
+          {update ? `Version ${update.current}` : "Updates"}
+        </h2>
+
+        <label className="setting-row">
+          <span>
+            <strong>Check for updates</strong>
+            <small>Shortly after launch and every 6 hours.</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={checkUpdates}
+            onChange={(event) => onSetUpdateSettings(event.target.checked, installUpdates)}
+          />
+        </label>
+        <label className="setting-row">
+          <span>
+            <strong>Install automatically</strong>
+            <small>Downloads and verifies in the background.</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={installUpdates}
+            onChange={(event) => onSetUpdateSettings(checkUpdates, event.target.checked)}
+          />
+        </label>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="secondary"
+            disabled={update?.stage === "checking" || update?.stage === "downloading"}
+            onClick={onCheckForUpdates}
+          >
+            <RefreshCw size={13} /> Check now
+          </button>
+          <span role="status" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+            {update ? describeUpdate(update) : ""}
+          </span>
         </div>
       </section>
     </div>

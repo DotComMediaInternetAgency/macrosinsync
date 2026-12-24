@@ -1,19 +1,25 @@
 mod model;
+mod notify;
 mod platform;
+mod sync;
+mod update;
 
 use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     thread,
-    time::{Duration, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent, Wry};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
@@ -23,8 +29,8 @@ use crate::model::{
     CURRENT_SCHEMA_VERSION, MAX_IMPORT_BYTES,
 };
 use crate::platform::{
-    native_driver, parse_key_chord, PermissionsStatus, PlatformDriver, PlatformError,
-    WindowActionKind,
+    native_driver, parse_key_chord, LoginItemStatus, PermissionsStatus, PlatformDriver,
+    PlatformError, WindowActionKind,
 };
 
 #[derive(Clone, Serialize)]
@@ -50,6 +56,37 @@ struct Snapshot {
     load_issues: Vec<LoadIssue>,
     permissions: PermissionsStatus,
     status: String,
+    launch_at_login: LoginItemStatus,
+    shortcuts_paused: bool,
+    notifications_enabled: bool,
+    notification_permission: &'static str,
+    check_updates: bool,
+    install_updates: bool,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(default)]
+struct Preferences {
+    notifications_enabled: bool,
+    shortcuts_paused: bool,
+    check_updates: bool,
+    install_updates: bool,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            notifications_enabled: true,
+            shortcuts_paused: false,
+            check_updates: true,
+            install_updates: true,
+        }
+    }
+}
+
+struct TrayItems {
+    launch_at_login: CheckMenuItem<Wry>,
+    pause_shortcuts: CheckMenuItem<Wry>,
 }
 
 #[derive(Clone, Serialize)]
@@ -73,6 +110,53 @@ struct AppState {
     sync_path: Mutex<Option<PathBuf>>,
     last_sync_ms: Mutex<Option<u64>>,
     driver: Arc<Box<dyn PlatformDriver>>,
+    app: AppHandle,
+    preferences: Mutex<Preferences>,
+    shortcut_issues: Mutex<Vec<LoadIssue>>,
+}
+
+fn preferences_path(root: &Path) -> PathBuf {
+    root.parent().unwrap_or(root).join("preferences.json")
+}
+
+fn preferences(state: &AppState) -> Preferences {
+    state.preferences.lock().map(|p| *p).unwrap_or_default()
+}
+
+fn update_preferences(
+    state: &AppState,
+    change: impl FnOnce(&mut Preferences),
+) -> Result<(), String> {
+    let mut slot = state.preferences.lock().map_err(|e| e.to_string())?;
+    let mut next = *slot;
+    change(&mut next);
+    let path = preferences_path(&state.root);
+    let temporary = path.with_extension("json.tmp");
+    let bytes = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
+    fs::write(&temporary, bytes).map_err(|e| e.to_string())?;
+    fs::rename(temporary, path).map_err(|e| e.to_string())?;
+    *slot = next;
+    Ok(())
+}
+
+fn checks_updates(app: &AppHandle) -> bool {
+    preferences(&app.state::<AppState>()).check_updates
+}
+
+fn installs_updates(app: &AppHandle) -> bool {
+    preferences(&app.state::<AppState>()).install_updates
+}
+
+static MACRO_RUNNING: AtomicBool = AtomicBool::new(false);
+
+fn macro_running() -> bool {
+    MACRO_RUNNING.load(Ordering::SeqCst)
+}
+
+fn send_notification(app: &AppHandle, title: &str, body: &str) {
+    if preferences(&app.state::<AppState>()).notifications_enabled {
+        notify::send(app, title, body);
+    }
 }
 
 fn slug(prefix: &str) -> String {
@@ -227,7 +311,7 @@ fn load_libraries_checked(root: &Path, location_label: &str) -> (Vec<Library>, V
         }
     }
 
-    libraries.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    libraries.sort_by_key(|a| a.name.to_lowercase());
     (libraries, issues)
 }
 
@@ -275,37 +359,6 @@ fn starter_library() -> Library {
     }
 }
 
-fn libraries_equal_ignoring_timestamp(a: &Library, b: &Library) -> bool {
-    let mut ac = a.clone();
-    let mut bc = b.clone();
-    ac.updated_at_ms = None;
-    bc.updated_at_ms = None;
-    ac == bc
-}
-
-fn merge_remote_library(libraries: &mut Vec<Library>, mut remote: Library) {
-    if let Some(local) = libraries.iter().find(|library| library.id == remote.id) {
-        if libraries_equal_ignoring_timestamp(local, &remote) {
-            return;
-        }
-        let incoming_id = format!("{}-incoming", remote.id);
-        remote.name = format!("{} (sync copy)", remote.name);
-        remote.id = incoming_id.clone();
-        remote.source = "imported".into();
-        if let Some(existing) = libraries.iter_mut().find(|l| l.id == incoming_id) {
-            *existing = remote;
-        } else {
-            libraries.push(remote);
-        }
-        return;
-    }
-    if let Some(existing) = libraries.iter_mut().find(|l| l.id == remote.id) {
-        *existing = remote;
-    } else {
-        libraries.push(remote);
-    }
-}
-
 fn library_file_path(root: &Path, library_id: &str) -> PathBuf {
     root.join(format!("{library_id}.json"))
 }
@@ -334,13 +387,7 @@ fn backup_library(root: &Path, library: &Library) -> Result<(), String> {
 }
 
 fn write_state_library(state: &AppState, library: &Library) -> Result<(), String> {
-    write_library(&state.root, library)?;
-    if let Some(sync_path) = state.sync_path.lock().map_err(|e| e.to_string())?.as_ref() {
-        if sync_path != &state.root && sync_path.is_dir() {
-            write_library(sync_path, library)?;
-        }
-    }
-    Ok(())
+    write_library(&state.root, library)
 }
 
 fn remove_state_library(state: &AppState, library_id: &str) -> Result<(), String> {
@@ -348,15 +395,61 @@ fn remove_state_library(state: &AppState, library_id: &str) -> Result<(), String
     if local_file.exists() {
         fs::remove_file(local_file).map_err(|e| e.to_string())?;
     }
-    if let Some(sync_path) = state.sync_path.lock().map_err(|e| e.to_string())?.as_ref() {
-        if sync_path != &state.root && sync_path.is_dir() {
-            let remote_file = library_file_path(sync_path, library_id);
-            if remote_file.exists() {
-                fs::remove_file(remote_file).map_err(|e| e.to_string())?;
-            }
-        }
+    Ok(())
+}
+
+/// Reconciles with the sync folder, if one is configured and reachable. Must not
+/// be called while holding the libraries lock.
+fn sync_folder(app: &AppHandle) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let Some(folder) = state.sync_path.lock().map_err(|e| e.to_string())?.clone() else {
+        return Ok(());
+    };
+    if !folder.is_dir() || folder == state.root {
+        return Ok(());
+    }
+    let (outcome, new_conflicts) = {
+        let mut libraries = state.libraries.lock().map_err(|e| e.to_string())?;
+        let before = build_sync_conflicts(&libraries).len();
+        let outcome = sync::reconcile(&mut libraries, &state.root, &folder)?;
+        (outcome, build_sync_conflicts(&libraries).len() > before)
+    };
+    *state.load_issues.lock().map_err(|e| e.to_string())? = outcome.issues;
+    let now = now_millis();
+    *state.last_sync_ms.lock().map_err(|e| e.to_string())? = Some(now);
+    save_sync_config(
+        &state.root,
+        &SyncConfig {
+            sync_path: Some(folder),
+            last_sync_ms: Some(now),
+        },
+    )?;
+    if outcome.local_changed {
+        refresh_hotkeys(app);
+    }
+    if new_conflicts {
+        send_notification(
+            app,
+            "Sync conflict",
+            "A library changed on two computers. Open Libraries to choose which to keep.",
+        );
     }
     Ok(())
+}
+
+/// Pushes a local change to the sync folder and tells the UI.
+fn after_change(app: &AppHandle) {
+    if let Err(error) = sync_folder(app) {
+        let state = app.state::<AppState>();
+        if let Ok(mut issues) = state.load_issues.lock() {
+            issues.push(LoadIssue {
+                file_name: "sync folder".into(),
+                location: "sync".into(),
+                error,
+            });
+        };
+    }
+    let _ = app.emit("macros-updated", ());
 }
 
 fn sync_config_path(root: &Path) -> PathBuf {
@@ -405,7 +498,10 @@ fn selected_provider_id(providers: &[Provider], sync_path: &Option<PathBuf>) -> 
 
 fn register_hotkey_safe(app: &AppHandle, hotkey: &str) -> Result<(), String> {
     let clean = normalize_hotkey(hotkey);
-    if clean.is_empty() {
+    let paused = app
+        .try_state::<AppState>()
+        .is_some_and(|state| preferences(&state).shortcuts_paused);
+    if clean.is_empty() || paused {
         return Ok(());
     }
     app.global_shortcut()
@@ -420,6 +516,47 @@ fn unregister_hotkey_safe(app: &AppHandle, hotkey: &str) {
     }
 }
 
+/// Registers every macro shortcut from scratch: after a sync, after sleep or
+/// unlock, and when shortcuts are paused or resumed. Sync copies get none.
+fn refresh_hotkeys(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let bindings: Vec<(String, String)> = state
+        .libraries
+        .lock()
+        .map(|libraries| {
+            libraries
+                .iter()
+                .filter(|l| !l.id.ends_with("-incoming"))
+                .flat_map(|l| {
+                    l.macros
+                        .iter()
+                        .filter(|m| !m.hotkey.is_empty())
+                        .map(|m| (format!("{}.json", l.id), m.hotkey.clone()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    if let Err(error) = app.global_shortcut().unregister_all() {
+        eprintln!("Macros in Sync: could not release shortcuts: {error}");
+    }
+    let issues: Vec<LoadIssue> = bindings
+        .into_iter()
+        .filter_map(|(file_name, hotkey)| {
+            register_hotkey_safe(app, &hotkey)
+                .err()
+                .map(|error| LoadIssue {
+                    file_name,
+                    location: "shortcut".into(),
+                    error,
+                })
+        })
+        .collect();
+    if let Ok(mut slot) = state.shortcut_issues.lock() {
+        *slot = issues;
+    };
+}
+
 fn snapshot(state: &AppState) -> Snapshot {
     let sync_path = state.sync_path.lock().ok().and_then(|p| p.clone());
     let last_sync_ms = state.last_sync_ms.lock().ok().and_then(|t| *t);
@@ -428,11 +565,15 @@ fn snapshot(state: &AppState) -> Snapshot {
         .lock()
         .map(|x| x.clone())
         .unwrap_or_default();
-    let load_issues = state
+    let mut load_issues = state
         .load_issues
         .lock()
         .map(|x| x.clone())
         .unwrap_or_default();
+    if let Ok(issues) = state.shortcut_issues.lock() {
+        load_issues.extend(issues.iter().cloned());
+    }
+    let preferences = preferences(state);
     let providers = detect_providers(state.driver.as_ref().as_ref());
     let selected_provider = selected_provider_id(&providers, &sync_path);
     let sync_path_available = sync_path.as_ref().is_some_and(|p| p.is_dir());
@@ -449,6 +590,8 @@ fn snapshot(state: &AppState) -> Snapshot {
 
     let status = if !permissions.accessibility {
         "Accessibility permission needed".into()
+    } else if preferences.shortcuts_paused {
+        "Shortcuts paused".into()
     } else if sync_error.is_some() {
         "Sync folder offline · using local copy".into()
     } else if !conflicts.is_empty() {
@@ -481,29 +624,51 @@ fn snapshot(state: &AppState) -> Snapshot {
         load_issues,
         permissions,
         status,
+        launch_at_login: state.driver.login_item_status(),
+        shortcuts_paused: preferences.shortcuts_paused,
+        notifications_enabled: preferences.notifications_enabled,
+        notification_permission: notify::permission(&state.app),
+        check_updates: preferences.check_updates,
+        install_updates: preferences.install_updates,
     }
 }
 
 fn execute_macro_def(driver: &dyn PlatformDriver, m: &MacroDef) -> Result<(), String> {
     validate_macro(m)?;
+    if MACRO_RUNNING.swap(true, Ordering::SeqCst) {
+        return Err("Another macro is still running.".into());
+    }
+    let result = run_actions(driver, m);
+    MACRO_RUNNING.store(false, Ordering::SeqCst);
+    result
+}
+
+fn run_actions(driver: &dyn PlatformDriver, m: &MacroDef) -> Result<(), String> {
+    let sends_keys = m
+        .actions
+        .iter()
+        .any(|a| matches!(a, Action::TypeText { .. } | Action::KeyPress { .. }));
+    if sends_keys {
+        driver
+            .wait_for_modifier_release()
+            .map_err(|e| e.to_string())?;
+    }
     for (idx, action) in m.actions.iter().enumerate() {
         let step_num = idx + 1;
         let step_res: Result<(), PlatformError> = match action {
             Action::TypeText { text } => driver.inject_text(text),
-            Action::KeyPress { key } => {
-                let chord = parse_key_chord(key).map_err(PlatformError::Failed)?;
-                driver.inject_key_chord(chord)
-            }
+            Action::KeyPress { key } => parse_key_chord(key)
+                .map_err(PlatformError::Failed)
+                .and_then(|chord| driver.inject_key_chord(chord)),
             Action::Delay { milliseconds } => {
                 thread::sleep(Duration::from_millis((*milliseconds).min(30_000)));
                 Ok(())
             }
-            Action::WindowAction { action } => {
-                let kind = WindowActionKind::parse(action).ok_or_else(|| {
+            Action::WindowAction { action } => WindowActionKind::parse(action)
+                .ok_or_else(|| {
                     PlatformError::Failed(format!("Unsupported window action '{action}'"))
-                })?;
-                driver.perform_window_action(kind)
-            }
+                })
+                .and_then(|kind| driver.perform_window_action(kind)),
         };
         if let Err(err) = step_res {
             return Err(format!("Stopped at step {step_num:02} — {err}"));
@@ -561,7 +726,7 @@ fn create_library(
     };
     write_state_library(&state, &lib)?;
     state.libraries.lock().map_err(|e| e.to_string())?.push(lib);
-    let _ = app.emit("macros-updated", ());
+    after_change(&app);
     Ok(snapshot(&state))
 }
 
@@ -580,8 +745,14 @@ fn delete_library(
         unregister_hotkey_safe(&app, &m.hotkey);
     }
     drop(libs);
+    // Deleting a sync copy means keeping the local library.
+    if let Some(local_id) = removed.id.strip_suffix("-incoming") {
+        if let Some(folder) = state.sync_path.lock().map_err(|e| e.to_string())?.as_ref() {
+            sync::record_resolution(&state.root, folder, local_id, &removed)?;
+        }
+    }
     remove_state_library(&state, &removed.id)?;
-    let _ = app.emit("macros-updated", ());
+    after_change(&app);
     Ok(snapshot(&state))
 }
 
@@ -622,9 +793,7 @@ fn save_macro(
     validate_macro(&candidate)?;
 
     let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
-    if let Some(conflict) =
-        find_hotkey_conflict(&libs, &normalized_hotkey, macro_id.as_deref())
-    {
+    if let Some(conflict) = find_hotkey_conflict(&libs, &normalized_hotkey, macro_id.as_deref()) {
         return Err(format!(
             "Shortcut '{normalized_hotkey}' is already assigned to '{}'.",
             conflict.name
@@ -692,11 +861,8 @@ fn save_macro(
                 source: "local".into(),
             });
         }
-        let target_lib = libs
-            .iter_mut()
-            .find(|l| l.id == library_id)
-            .or_else(|| libs.first_mut())
-            .ok_or("No library available")?;
+        let position = libs.iter().position(|l| l.id == library_id).unwrap_or(0);
+        let target_lib = libs.get_mut(position).ok_or("No library available")?;
         target_lib.macros.push(candidate.clone());
         target_lib.updated_at_ms = Some(now_millis());
     }
@@ -709,7 +875,7 @@ fn save_macro(
         write_state_library(&state, lib)?;
     }
     drop(libs);
-    let _ = app.emit("macros-updated", ());
+    after_change(&app);
     Ok(snapshot(&state))
 }
 
@@ -765,7 +931,7 @@ fn delete_macro(
         write_state_library(&state, l)?;
     }
     drop(libs);
-    let _ = app.emit("macros-updated", ());
+    after_change(&app);
     Ok(snapshot(&state))
 }
 
@@ -794,7 +960,7 @@ fn append_text_action(
     lib.updated_at_ms = Some(now_millis());
     write_state_library(&state, lib)?;
     drop(libs);
-    let _ = app.emit("macros-updated", ());
+    after_change(&app);
     Ok(snapshot(&state))
 }
 
@@ -840,12 +1006,12 @@ fn set_macro_hotkey(
     lib.updated_at_ms = Some(now_millis());
     write_state_library(&state, lib)?;
     drop(libs);
-    let _ = app.emit("macros-updated", ());
+    after_change(&app);
     Ok(snapshot(&state))
 }
 
 #[tauri::command]
-fn run_macro(macro_id: String, state: State<'_, AppState>) -> Result<String, String> {
+async fn run_macro(macro_id: String, state: State<'_, AppState>) -> Result<String, String> {
     let m = state
         .libraries
         .lock()
@@ -890,50 +1056,21 @@ async fn export_macro(
     Ok(())
 }
 
-fn apply_sync_folder(target: PathBuf, app: &AppHandle, state: &AppState) -> Result<Snapshot, String> {
+fn apply_sync_folder(
+    target: PathBuf,
+    app: &AppHandle,
+    state: &AppState,
+) -> Result<Snapshot, String> {
     fs::create_dir_all(&target).map_err(|e| e.to_string())?;
-    let (incoming, mut issues) = load_libraries_checked(&target, "sync folder");
-    let mut libraries = state.libraries.lock().map_err(|e| e.to_string())?;
-    let prev_ids: std::collections::HashSet<String> = libraries
-        .iter()
-        .flat_map(|l| l.macros.iter().map(|m| m.id.clone()))
-        .collect();
-    for remote in incoming {
-        merge_remote_library(&mut libraries, remote);
-    }
-    let sync_time = now_millis();
     save_sync_config(
         &state.root,
         &SyncConfig {
             sync_path: Some(target.clone()),
-            last_sync_ms: Some(sync_time),
+            last_sync_ms: None,
         },
     )?;
-    *state.sync_path.lock().map_err(|e| e.to_string())? = Some(target.clone());
-    *state.last_sync_ms.lock().map_err(|e| e.to_string())? = Some(sync_time);
-    for lib in libraries.iter() {
-        write_state_library(state, lib)?;
-    }
-    // Register global shortcuts for newly merged non-conflict macros.
-    for lib in libraries.iter().filter(|l| !l.id.ends_with("-incoming")) {
-        for m in &lib.macros {
-            if !prev_ids.contains(&m.id) && !m.hotkey.is_empty() {
-                if let Err(err) = register_hotkey_safe(app, &m.hotkey) {
-                    issues.push(LoadIssue {
-                        file_name: format!("{}.json", lib.id),
-                        location: "shortcut".into(),
-                        error: err,
-                    });
-                }
-            }
-        }
-    }
-    drop(libraries);
-
-    let (_, local_issues) = load_libraries_checked(&state.root, "local");
-    issues.extend(local_issues);
-    *state.load_issues.lock().map_err(|e| e.to_string())? = issues;
-
+    *state.sync_path.lock().map_err(|e| e.to_string())? = Some(target);
+    sync_folder(app)?;
     let _ = app.emit("macros-updated", ());
     Ok(snapshot(state))
 }
@@ -981,6 +1118,7 @@ fn clear_sync_folder(app: AppHandle, state: State<'_, AppState>) -> Result<Snaps
     )?;
     *state.sync_path.lock().map_err(|e| e.to_string())? = None;
     *state.last_sync_ms.lock().map_err(|e| e.to_string())? = None;
+    sync::clear_base(&state.root);
     let _ = app.emit("macros-updated", ());
     Ok(snapshot(&state))
 }
@@ -1021,14 +1159,12 @@ fn resolve_sync_conflict(
     let incoming_clone = libs[incoming_idx].clone();
     backup_library(&state.root, &local_clone)?;
     backup_library(&state.root, &incoming_clone)?;
+    if let Some(folder) = state.sync_path.lock().map_err(|e| e.to_string())?.as_ref() {
+        sync::record_resolution(&state.root, folder, &local_id, &incoming_clone)?;
+    }
 
     match strategy.as_str() {
         "keep_local" => {
-            for m in &incoming_clone.macros {
-                if !local_clone.macros.iter().any(|lm| lm.hotkey == m.hotkey) {
-                    unregister_hotkey_safe(&app, &m.hotkey);
-                }
-            }
             libs.remove(incoming_idx);
             drop(libs);
             remove_state_library(&state, &incoming_id)?;
@@ -1074,7 +1210,9 @@ fn resolve_sync_conflict(
         other => return Err(format!("Unknown conflict resolution strategy '{other}'")),
     }
 
-    let _ = app.emit("macros-updated", ());
+    refresh_hotkeys(&app);
+
+    after_change(&app);
     Ok(snapshot(&state))
 }
 
@@ -1145,10 +1283,7 @@ async fn inspect_import_file(
     let bytes = fs::read(&path).map_err(|e| format!("Could not read file: {e}"))?;
     let existing = state.libraries.lock().map_err(|e| e.to_string())?.clone();
     Ok(Some(inspect_raw_library_json(
-        &bytes,
-        file_name,
-        file_path,
-        &existing,
+        &bytes, file_name, file_path, &existing,
     )))
 }
 
@@ -1203,7 +1338,7 @@ fn confirm_import_library(
     write_state_library(&state, &lib)?;
     libs.push(lib);
     drop(libs);
-    let _ = app.emit("macros-updated", ());
+    after_change(&app);
     Ok(snapshot(&state))
 }
 
@@ -1220,11 +1355,109 @@ async fn import_library(app: AppHandle, state: State<'_, AppState>) -> Result<Sn
     Ok(snapshot(&state))
 }
 
+#[tauri::command]
+fn set_launch_at_login(
+    enabled: bool,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Snapshot, String> {
+    let result = state.driver.set_launch_at_login(enabled);
+    refresh_tray(&app);
+    result.map_err(|e| e.to_string())?;
+    Ok(snapshot(&state))
+}
+
+#[tauri::command]
+fn open_login_items(state: State<'_, AppState>) -> Result<(), String> {
+    state.driver.open_login_items().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_shortcuts_paused(
+    paused: bool,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Snapshot, String> {
+    update_preferences(&state, |p| p.shortcuts_paused = paused)?;
+    refresh_hotkeys(&app);
+    refresh_tray(&app);
+    let _ = app.emit("macros-updated", ());
+    Ok(snapshot(&state))
+}
+
+#[tauri::command]
+fn set_notifications_enabled(
+    enabled: bool,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Snapshot, String> {
+    update_preferences(&state, |p| p.notifications_enabled = enabled)?;
+    if enabled {
+        notify::request(&app);
+    }
+    Ok(snapshot(&state))
+}
+
+#[tauri::command]
+fn set_update_settings(
+    check: bool,
+    install: bool,
+    state: State<'_, AppState>,
+) -> Result<Snapshot, String> {
+    update_preferences(&state, |p| {
+        p.check_updates = check;
+        p.install_updates = install;
+    })?;
+    Ok(snapshot(&state))
+}
+
+#[tauri::command]
+fn get_update_status(app: AppHandle, updates: State<'_, update::Updates>) -> update::UpdateStatus {
+    updates.status(&app)
+}
+
+#[tauri::command]
+async fn check_for_updates(app: AppHandle) {
+    update::check(app, true).await;
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) {
+    update::apply(app).await;
+}
+
+/// Makes the tray's check marks match what is actually in effect.
+fn refresh_tray(app: &AppHandle) {
+    let (Some(items), Some(state)) = (app.try_state::<TrayItems>(), app.try_state::<AppState>())
+    else {
+        return;
+    };
+    let at_login = state.driver.login_item_status() == LoginItemStatus::On;
+    if let Err(error) = items.launch_at_login.set_checked(at_login).and_then(|()| {
+        items
+            .pause_shortcuts
+            .set_checked(preferences(&state).shortcuts_paused)
+    }) {
+        eprintln!("Macros in Sync: could not update the tray menu: {error}");
+    }
+}
+
+/// The Dock icon is shown only while the window is.
+fn show_in_dock(app: &AppHandle, visible: bool) {
+    #[cfg(target_os = "macos")]
+    if let Err(error) = app.set_dock_visibility(visible) {
+        eprintln!("Macros in Sync: could not change Dock visibility: {error}");
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, visible);
+}
+
 fn restore_window(app: &AppHandle, label: &str) -> Result<(), String> {
     let win = app
         .get_webview_window(label)
         .ok_or_else(|| format!("window '{label}' is not registered"))?;
     let mut errors = Vec::new();
+    show_in_dock(app, true);
 
     #[cfg(target_os = "macos")]
     if let Err(error) = app.show() {
@@ -1280,17 +1513,51 @@ fn dir_fingerprint(dir: &Path) -> BTreeMap<String, (u64, u128)> {
     map
 }
 
-fn start_sync_watcher(app: AppHandle) {
+/// Watches the sync folder, and restores what sleep or a screen lock can drop.
+fn start_watcher(app: AppHandle) {
+    const TICK: Duration = Duration::from_secs(4);
     let _ = thread::Builder::new()
-        .name("macros-sync-watcher".into())
+        .name("macros-watcher".into())
         .spawn(move || {
             let mut last_path: Option<PathBuf> = None;
             let mut last_available = true;
             let mut last_fp: BTreeMap<String, (u64, u128)> = BTreeMap::new();
+            let mut last_tick = SystemTime::now();
+            let mut was_locked = false;
+            let mut was_permitted = app
+                .state::<AppState>()
+                .driver
+                .permissions_status()
+                .accessibility;
 
             loop {
-                thread::sleep(Duration::from_secs(4));
+                thread::sleep(TICK);
                 let state = app.state::<AppState>();
+
+                // A tick far later than asked means the computer slept.
+                let now = SystemTime::now();
+                let slept = now
+                    .duration_since(last_tick)
+                    .is_ok_and(|gap| gap > TICK * 4);
+                last_tick = now;
+                let locked = state.driver.session_locked();
+                if !locked && (slept || was_locked) {
+                    refresh_hotkeys(&app);
+                    let _ = app.emit("macros-updated", ());
+                }
+                was_locked = locked;
+
+                let permitted = state.driver.permissions_status().accessibility;
+                if was_permitted && !permitted {
+                    send_notification(
+                        &app,
+                        "Accessibility permission lost",
+                        "Macros cannot type until it is granted again in System Settings.",
+                    );
+                    let _ = app.emit("macros-updated", ());
+                }
+                was_permitted = permitted;
+
                 let current_path = state.sync_path.lock().ok().and_then(|p| p.clone());
                 let Some(path) = current_path else {
                     last_path = None;
@@ -1319,63 +1586,11 @@ fn start_sync_watcher(app: AppHandle) {
                     continue;
                 }
 
-                let next_fp = dir_fingerprint(&path);
-                if !last_available || next_fp != last_fp {
+                if !last_available || dir_fingerprint(&path) != last_fp {
                     last_available = true;
-                    last_fp = next_fp;
-
-                    let (incoming, mut issues) = load_libraries_checked(&path, "sync folder");
-                    if let Ok(mut libs) = state.libraries.lock() {
-                        let before = libs.clone();
-                        let prev_ids: std::collections::HashSet<String> = before
-                            .iter()
-                            .flat_map(|l| l.macros.iter().map(|m| m.id.clone()))
-                            .collect();
-
-                        for remote in incoming {
-                            merge_remote_library(&mut libs, remote);
-                        }
-
-                        let changed = *libs != before;
-                        if changed {
-                            let sync_time = now_millis();
-                            if let Ok(mut ts) = state.last_sync_ms.lock() {
-                                *ts = Some(sync_time);
-                            }
-                            let _ = save_sync_config(
-                                &state.root,
-                                &SyncConfig {
-                                    sync_path: Some(path.clone()),
-                                    last_sync_ms: Some(sync_time),
-                                },
-                            );
-                            for lib in libs.iter() {
-                                let _ = write_library(&state.root, lib);
-                            }
-                            for lib in libs.iter().filter(|l| !l.id.ends_with("-incoming")) {
-                                for m in &lib.macros {
-                                    if !prev_ids.contains(&m.id) && !m.hotkey.is_empty() {
-                                        if let Err(err) = register_hotkey_safe(&app, &m.hotkey) {
-                                            issues.push(LoadIssue {
-                                                file_name: format!("{}.json", lib.id),
-                                                location: "shortcut".into(),
-                                                error: err,
-                                            });
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    let (_, local_issues) = load_libraries_checked(&state.root, "local");
-                    issues.extend(local_issues);
-                    if let Ok(mut slot) = state.load_issues.lock() {
-                        *slot = issues;
-                    }
-                    // Refresh fingerprint after any local merges to avoid self-triggering.
+                    after_change(&app);
+                    // Taken afterwards so that our own writes do not retrigger.
                     last_fp = dir_fingerprint(&path);
-                    let _ = app.emit("macros-updated", ());
                 }
             }
         });
@@ -1384,8 +1599,18 @@ fn start_sync_watcher(app: AppHandle) {
 pub fn run() {
     let driver = Arc::new(native_driver());
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
+        // First, so that a second copy hands over before doing anything.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            restore_window_logged(app, "main", "second launch");
+        }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::Updates::default());
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(tauri_plugin_notification::init());
+
+    let app = builder
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
@@ -1394,27 +1619,24 @@ pub fn run() {
                     }
                     let pressed = normalize_hotkey(&shortcut.to_string());
                     let _ = app.emit("run-hotkey", pressed.clone());
-                    let target_shortcut = shortcut.clone();
+                    let target_shortcut = *shortcut;
                     let app_handle = app.clone();
                     thread::spawn(move || {
                         let state = app_handle.state::<AppState>();
-                        let matched = state
-                            .libraries
-                            .lock()
-                            .ok()
-                            .and_then(|libs| {
-                                libs.iter()
-                                    .flat_map(|l| l.macros.iter())
-                                    .find(|m| {
-                                        m.hotkey
-                                            .parse::<Shortcut>()
-                                            .ok()
-                                            .is_some_and(|parsed| parsed == target_shortcut)
-                                            || normalize_hotkey(&m.hotkey)
-                                                .eq_ignore_ascii_case(&pressed)
-                                    })
-                                    .cloned()
-                            });
+                        let matched = state.libraries.lock().ok().and_then(|libs| {
+                            libs.iter()
+                                .filter(|l| !l.id.ends_with("-incoming"))
+                                .flat_map(|l| l.macros.iter())
+                                .find(|m| {
+                                    m.hotkey
+                                        .parse::<Shortcut>()
+                                        .ok()
+                                        .is_some_and(|parsed| parsed == target_shortcut)
+                                        || normalize_hotkey(&m.hotkey)
+                                            .eq_ignore_ascii_case(&pressed)
+                                })
+                                .cloned()
+                        });
                         if let Some(macro_def) = matched {
                             let res = execute_macro_def(state.driver.as_ref().as_ref(), &macro_def);
                             let payload = match res {
@@ -1431,6 +1653,16 @@ pub fn run() {
                                     message: err,
                                 },
                             };
+                            let in_view = app_handle
+                                .get_webview_window("main")
+                                .is_some_and(|w| w.is_focused().unwrap_or(false));
+                            if !payload.ok && !in_view {
+                                send_notification(
+                                    &app_handle,
+                                    &format!("Macro '{}' did not run", payload.name),
+                                    &payload.message,
+                                );
+                            }
                             let _ = app_handle.emit("macro-executed", payload);
                         }
                     });
@@ -1440,13 +1672,18 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = window.hide();
+                if let Err(error) = window.hide() {
+                    eprintln!("Macros in Sync: failed to hide the window: {error}");
+                }
+                show_in_dock(window.app_handle(), false);
             }
         })
         .setup(move |app| {
             let root = app.path().app_data_dir()?.join("libraries");
             let sync_cfg = load_sync_config(&root);
-            let (mut libraries, mut load_issues) = load_libraries_checked(&root, "local");
+            // Read now: the launch event is gone once setup returns.
+            let at_login = driver.launched_at_login();
+            let (mut libraries, load_issues) = load_libraries_checked(&root, "local");
 
             if libraries.is_empty() && load_issues.is_empty() {
                 let starter = starter_library();
@@ -1455,81 +1692,99 @@ pub fn run() {
                 }
             }
 
-            let mut last_sync_ms = sync_cfg.last_sync_ms;
-            if let Some(path) = sync_cfg.sync_path.as_ref() {
-                if path.is_dir() {
-                    let (remote_libs, remote_issues) = load_libraries_checked(path, "sync folder");
-                    load_issues.extend(remote_issues);
-                    for remote in remote_libs {
-                        merge_remote_library(&mut libraries, remote);
-                    }
-                    for library in &libraries {
-                        if let Err(error) = write_library(&root, library) {
-                            load_issues.push(LoadIssue {
-                                file_name: format!("{}.json", library.id),
-                                location: "local".into(),
-                                error: format!("Could not save synced library: {error}"),
-                            });
-                        }
-                    }
-                    last_sync_ms = Some(now_millis());
-                } else {
-                    load_issues.push(LoadIssue {
-                        file_name: path.display().to_string(),
-                        location: "sync folder".into(),
-                        error: "Configured sync folder is currently offline or missing; local libraries were kept untouched.".into(),
-                    });
-                }
-            }
-
-            for shortcut in libraries
-                .iter()
-                .flat_map(|library| library.macros.iter())
-                .map(|macro_def| macro_def.hotkey.as_str())
-                .filter(|shortcut| !shortcut.is_empty())
-            {
-                if let Err(error) = register_hotkey_safe(app.handle(), shortcut) {
-                    eprintln!("Macros in Sync: shortcut registration failed: {error}");
-                }
-            }
+            let saved: Preferences = fs::read(preferences_path(&root))
+                .ok()
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                .unwrap_or_default();
 
             app.manage(AppState {
                 libraries: Mutex::new(libraries),
                 load_issues: Mutex::new(load_issues),
                 root,
                 sync_path: Mutex::new(sync_cfg.sync_path),
-                last_sync_ms: Mutex::new(last_sync_ms),
+                last_sync_ms: Mutex::new(sync_cfg.last_sync_ms),
                 driver: Arc::clone(&driver),
+                app: app.handle().clone(),
+                preferences: Mutex::new(saved),
+                shortcut_issues: Mutex::new(Vec::new()),
             });
+            after_change(app.handle());
+            refresh_hotkeys(app.handle());
+            driver.prevent_app_nap();
 
             // Native system tray / menu bar item so global hotkeys & folder sync stay active.
             let open_item =
                 MenuItem::with_id(app, "open_workspace", "Open Workspace", true, None::<&str>)?;
             let sync_item = MenuItem::with_id(app, "sync_now", "Sync Now", true, None::<&str>)?;
-            let settings_item =
-                MenuItem::with_id(app, "open_settings", "Settings...", true, Some("CmdOrCtrl+,"))?;
+            let settings_item = MenuItem::with_id(
+                app,
+                "open_settings",
+                "Settings...",
+                true,
+                Some("CmdOrCtrl+,"),
+            )?;
+            let login_item = CheckMenuItem::with_id(
+                app,
+                "launch_at_login",
+                "Launch at Login",
+                true,
+                driver.login_item_status() == LoginItemStatus::On,
+                None::<&str>,
+            )?;
+            let pause_item = CheckMenuItem::with_id(
+                app,
+                "pause_shortcuts",
+                "Pause Shortcuts",
+                true,
+                saved.shortcuts_paused,
+                None::<&str>,
+            )?;
+            let update_item = MenuItem::with_id(
+                app,
+                "check_updates",
+                "Check for Updates...",
+                true,
+                None::<&str>,
+            )?;
             let sep = PredefinedMenuItem::separator(app)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit Macros in Sync", true, Some("CmdOrCtrl+Q"))?;
+            let quit_item = MenuItem::with_id(
+                app,
+                "quit",
+                "Quit Macros in Sync",
+                true,
+                Some("CmdOrCtrl+Q"),
+            )?;
 
             let tray_menu = Menu::with_items(
                 app,
-                &[&open_item, &sync_item, &settings_item, &sep, &quit_item],
+                &[
+                    &open_item,
+                    &sync_item,
+                    &pause_item,
+                    &login_item,
+                    &settings_item,
+                    &update_item,
+                    &sep,
+                    &quit_item,
+                ],
             )?;
+            app.manage(TrayItems {
+                launch_at_login: login_item,
+                pause_shortcuts: pause_item,
+            });
 
             let tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
                 .tooltip("Macros in Sync");
 
             #[cfg(target_os = "macos")]
-            let tray_builder = tray_builder
-                .icon_templated(tauri::include_image!(
-                    "../brand/concepts/keycap-monogram/menubar-template-32.png"
-                ));
+            let tray_builder = tray_builder.icon_templated(tauri::include_image!(
+                "../brand/concepts/keycap-monogram/menubar-template-32.png"
+            ));
             #[cfg(not(target_os = "macos"))]
-            let tray_builder = tray_builder
-                .icon(tauri::include_image!(
-                    "../brand/concepts/keycap-monogram/symbol-on-dark-32.png"
-                ));
+            let tray_builder = tray_builder.icon(tauri::include_image!(
+                "../brand/concepts/keycap-monogram/symbol-on-dark-32.png"
+            ));
 
             tray_builder
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -1545,9 +1800,41 @@ pub fn run() {
                         let path_opt = state.sync_path.lock().ok().and_then(|p| p.clone());
                         if let Some(path) = path_opt {
                             if path.is_dir() {
-                                let _ = apply_sync_folder(path, app, &state);
+                                if let Err(error) = apply_sync_folder(path, app, &state) {
+                                    send_notification(app, "Sync failed", &error);
+                                }
                             }
                         }
+                    }
+                    "launch_at_login" => {
+                        let state = app.state::<AppState>();
+                        let enable = state.driver.login_item_status() != LoginItemStatus::On;
+                        if let Err(error) = state.driver.set_launch_at_login(enable) {
+                            send_notification(app, "Launch at login", &error.to_string());
+                        }
+                        // Where a refusal has to be resolved.
+                        if state.driver.login_item_status() == LoginItemStatus::NeedsApproval {
+                            let _ = state.driver.open_login_items();
+                        }
+                        refresh_tray(app);
+                        let _ = app.emit("macros-updated", ());
+                    }
+                    "pause_shortcuts" => {
+                        let state = app.state::<AppState>();
+                        let paused = !preferences(&state).shortcuts_paused;
+                        if let Err(error) =
+                            update_preferences(&state, |p| p.shortcuts_paused = paused)
+                        {
+                            send_notification(app, "Pause shortcuts", &error);
+                        }
+                        refresh_hotkeys(app);
+                        refresh_tray(app);
+                        let _ = app.emit("macros-updated", ());
+                    }
+                    "check_updates" => {
+                        restore_window_logged(app, "main", "tray updates");
+                        let _ = app.emit("navigate-tab", "Settings");
+                        tauri::async_runtime::spawn(update::check(app.clone(), true));
                     }
                     "quit" => {
                         app.exit(0);
@@ -1566,7 +1853,15 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            start_sync_watcher(app.handle().clone());
+            start_watcher(app.handle().clone());
+            update::start(app.handle().clone());
+
+            // A login stays in the background, unless there is something to fix.
+            if at_login && driver.permissions_status().accessibility {
+                show_in_dock(app.handle(), false);
+            } else {
+                restore_window_logged(app.handle(), "main", "launch");
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1591,7 +1886,15 @@ pub fn run() {
             inspect_import_file,
             confirm_import_library,
             import_library,
-            export_macro
+            export_macro,
+            set_launch_at_login,
+            open_login_items,
+            set_shortcuts_paused,
+            set_notifications_enabled,
+            set_update_settings,
+            get_update_status,
+            check_for_updates,
+            install_update
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Macros in Sync");

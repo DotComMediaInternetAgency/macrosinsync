@@ -12,3 +12,7 @@ Actions run locally only after an explicit user Run click or an enabled register
 ## Library files and community
 
 Imports are capped at `1 MB`, inspected via `inspect_import_file` before any file write or shortcut registration, and saved as `source: "imported"`. Malformed JSON files on disk or in imports are preserved untouched and surfaced as actionable errors rather than silently overwritten.
+
+## Updates and notifications
+
+Updates are downloaded from this project's GitHub releases over HTTPS and installed only with a valid signature. Notifications carry the macro name and the error, never the text a macro types.

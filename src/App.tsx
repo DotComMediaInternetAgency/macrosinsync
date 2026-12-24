@@ -9,6 +9,7 @@ import { MacroWorkspace } from "./components/MacroWorkspace";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
+import { UpdateBanner, useUpdateStatus } from "./components/UpdateBanner";
 import {
   Action,
   ImportPreview,
@@ -75,6 +76,12 @@ const initialSnapshot: Snapshot = {
     guidance: "Open in the desktop application to check OS permissions.",
   },
   status: "Loading libraries",
+  launch_at_login: "off",
+  shortcuts_paused: false,
+  notifications_enabled: true,
+  notification_permission: "unavailable",
+  check_updates: true,
+  install_updates: true,
 };
 
 const ONBOARDING_STORAGE_KEY = "macros-in-sync-onboarding-v1";
@@ -116,6 +123,7 @@ export default function App() {
     null,
   );
   const [lastRunError, setLastRunError] = useState<string | null>(null);
+  const update = useUpdateStatus();
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
 
   const [editorState, setEditorState] = useState<{
@@ -218,7 +226,7 @@ export default function App() {
     try {
       const result = await invoke<T>(command, args);
       if (result && typeof result === "object" && "libraries" in result) {
-        setSnapshot(result as Snapshot);
+        setSnapshot(result as unknown as Snapshot);
       }
       if (successMessage) {
         notify(successMessage, false);
@@ -377,6 +385,8 @@ export default function App() {
             </div>
           </div>
 
+          <UpdateBanner status={update} />
+
           {tab === "My Macros" && (
             <MacroWorkspace
               libraries={snapshot.libraries}
@@ -456,6 +466,28 @@ export default function App() {
 
           {tab === "Settings" && (
             <SettingsView
+              hostOs={snapshot.permissions.host_os}
+              launchAtLogin={snapshot.launch_at_login}
+              shortcutsPaused={snapshot.shortcuts_paused}
+              notificationsEnabled={snapshot.notifications_enabled}
+              notificationPermission={snapshot.notification_permission}
+              checkUpdates={snapshot.check_updates}
+              installUpdates={snapshot.install_updates}
+              update={update}
+              onSetLaunchAtLogin={(enabled) =>
+                void runCommand("set_launch_at_login", { enabled })
+              }
+              onOpenLoginItems={() => void runCommand("open_login_items")}
+              onSetShortcutsPaused={(paused) =>
+                void runCommand("set_shortcuts_paused", { paused })
+              }
+              onSetNotifications={(enabled) =>
+                void runCommand("set_notifications_enabled", { enabled })
+              }
+              onSetUpdateSettings={(check, install) =>
+                void runCommand("set_update_settings", { check, install })
+              }
+              onCheckForUpdates={() => void runCommand("check_for_updates")}
               providers={snapshot.providers}
               selectedProvider={snapshot.selected_provider}
               syncPath={snapshot.sync_path}

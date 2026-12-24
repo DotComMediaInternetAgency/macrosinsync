@@ -186,6 +186,52 @@ pub fn validate_macro(macro_def: &MacroDef) -> Result<(), String> {
     Ok(())
 }
 
+/// What to do with one library so that this computer and the sync folder agree.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SyncStep {
+    /// Gone on both sides.
+    Forget,
+    /// Both sides already match.
+    Record,
+    TakeRemote,
+    PushLocal,
+    DeleteLocal,
+    DeleteRemote,
+    /// Both sides changed since they last matched.
+    Conflict,
+}
+
+/// Whether two copies hold the same content, whenever and wherever they were saved.
+pub fn same_content(a: &Library, b: &Library) -> bool {
+    a.schema_version == b.schema_version
+        && a.id == b.id
+        && a.name == b.name
+        && a.author == b.author
+        && a.version == b.version
+        && a.macros == b.macros
+}
+
+/// Three-way decision. `base` is the copy both sides last agreed on.
+pub fn plan_sync(
+    local: Option<&Library>,
+    remote: Option<&Library>,
+    base: Option<&Library>,
+) -> SyncStep {
+    let unchanged = |side: &Library| base.is_some_and(|base| same_content(base, side));
+    match (local, remote) {
+        (None, None) => SyncStep::Forget,
+        (Some(local), Some(remote)) if same_content(local, remote) => SyncStep::Record,
+        (Some(local), Some(_)) if unchanged(local) => SyncStep::TakeRemote,
+        (Some(_), Some(remote)) if unchanged(remote) => SyncStep::PushLocal,
+        (Some(_), Some(_)) => SyncStep::Conflict,
+        // Deleted elsewhere, unless it was edited here since: an edit wins.
+        (Some(local), None) if unchanged(local) => SyncStep::DeleteLocal,
+        (Some(_), None) => SyncStep::PushLocal,
+        (None, Some(remote)) if unchanged(remote) => SyncStep::DeleteRemote,
+        (None, Some(_)) => SyncStep::TakeRemote,
+    }
+}
+
 pub fn find_hotkey_conflict<'a>(
     libraries: &'a [Library],
     hotkey: &str,
@@ -268,11 +314,11 @@ pub fn inspect_raw_library_json(
                 .to_string();
             if let Some(actions) = m.get("actions").and_then(|a| a.as_array()) {
                 for (idx, act) in actions.iter().enumerate() {
-                    let kind = act.get("kind").and_then(|k| k.as_str()).unwrap_or("unknown");
-                    if !matches!(
-                        kind,
-                        "type_text" | "key_press" | "delay" | "window_action"
-                    ) {
+                    let kind = act
+                        .get("kind")
+                        .and_then(|k| k.as_str())
+                        .unwrap_or("unknown");
+                    if !matches!(kind, "type_text" | "key_press" | "delay" | "window_action") {
                         unsupported_actions.push(UnsupportedActionNote {
                             macro_name: m_name.clone(),
                             step_index: idx + 1,
@@ -443,4 +489,267 @@ fn macro_summary(m: &MacroDef) -> String {
         m.hotkey.as_str()
     };
     format!("{steps} step{} · {hk}", if steps == 1 { "" } else { "s" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_macro(id: &str, name: &str, hotkey: &str) -> MacroDef {
+        MacroDef {
+            id: id.into(),
+            name: name.into(),
+            description: String::new(),
+            hotkey: hotkey.into(),
+            tags: vec![],
+            actions: vec![Action::TypeText {
+                text: "hello".into(),
+            }],
+        }
+    }
+
+    fn sample_library(id: &str, name: &str, macros: Vec<MacroDef>) -> Library {
+        Library {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            id: id.into(),
+            name: name.into(),
+            author: Some("Test".into()),
+            version: Some("1.0.0".into()),
+            updated_at_ms: Some(1_700_000_000_000),
+            macros,
+            source: "local".into(),
+        }
+    }
+
+    #[test]
+    fn plan_sync_applies_one_sided_changes_and_flags_two_sided_ones() {
+        let base = sample_library("desk", "Desk", vec![]);
+        let edited = sample_library("desk", "Desk edited", vec![]);
+        let other = sample_library("desk", "Desk other", vec![]);
+        let mut resaved = base.clone();
+        resaved.updated_at_ms = Some(1);
+        resaved.source = "imported".into();
+
+        let plan = |l, r, b| plan_sync(l, r, b);
+        assert_eq!(plan(Some(&base), Some(&resaved), None), SyncStep::Record);
+        assert_eq!(
+            plan(Some(&base), Some(&edited), Some(&base)),
+            SyncStep::TakeRemote
+        );
+        assert_eq!(
+            plan(Some(&edited), Some(&base), Some(&base)),
+            SyncStep::PushLocal
+        );
+        assert_eq!(
+            plan(Some(&edited), Some(&other), Some(&base)),
+            SyncStep::Conflict
+        );
+        assert_eq!(plan(Some(&edited), Some(&other), None), SyncStep::Conflict);
+        assert_eq!(plan(Some(&base), None, Some(&base)), SyncStep::DeleteLocal);
+        assert_eq!(plan(Some(&edited), None, Some(&base)), SyncStep::PushLocal);
+        assert_eq!(plan(Some(&base), None, None), SyncStep::PushLocal);
+        assert_eq!(plan(None, Some(&base), Some(&base)), SyncStep::DeleteRemote);
+        assert_eq!(plan(None, Some(&edited), Some(&base)), SyncStep::TakeRemote);
+        assert_eq!(plan(None, Some(&base), None), SyncStep::TakeRemote);
+        assert_eq!(plan(None, None, Some(&base)), SyncStep::Forget);
+    }
+
+    #[test]
+    fn normalize_hotkey_trims_and_joins_segments() {
+        assert_eq!(normalize_hotkey(" Ctrl +  Alt + F "), "Ctrl+Alt+F");
+        assert_eq!(normalize_hotkey("   "), "");
+    }
+
+    #[test]
+    fn validate_action_enforces_bounds() {
+        assert!(validate_action(&Action::TypeText { text: "".into() }, 1).is_err());
+        assert!(validate_action(
+            &Action::TypeText {
+                text: "a".repeat(MAX_TYPE_TEXT_BYTES + 1),
+            },
+            1
+        )
+        .is_err());
+        assert!(validate_action(&Action::TypeText { text: "ok".into() }, 1).is_ok());
+
+        assert!(validate_action(&Action::Delay { milliseconds: 0 }, 1).is_err());
+        assert!(validate_action(
+            &Action::Delay {
+                milliseconds: MAX_DELAY_MS + 1,
+            },
+            1
+        )
+        .is_err());
+        assert!(validate_action(&Action::Delay { milliseconds: 250 }, 1).is_ok());
+
+        assert!(validate_action(
+            &Action::WindowAction {
+                action: "maximize".into(),
+            },
+            1
+        )
+        .is_ok());
+        assert!(validate_action(
+            &Action::WindowAction {
+                action: "minimize_all".into(),
+            },
+            1
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn validate_macro_enforces_step_and_total_delay_limits() {
+        let mut m = sample_macro("m1", "Valid", "Ctrl+Alt+F");
+        assert!(validate_macro(&m).is_ok());
+
+        m.name = "   ".into();
+        assert!(validate_macro(&m).is_err());
+
+        m.name = "Too many".into();
+        m.actions = vec![Action::Delay { milliseconds: 10 }; MAX_ACTIONS_PER_MACRO + 1];
+        assert!(validate_macro(&m).is_err());
+
+        m.actions = vec![
+            Action::Delay {
+                milliseconds: MAX_DELAY_MS
+            };
+            5
+        ];
+        assert!(validate_macro(&m).is_err());
+    }
+
+    #[test]
+    fn find_hotkey_conflict_matches_normalized_and_respects_exclusion() {
+        let libs = vec![sample_library(
+            "lib1",
+            "Starter",
+            vec![sample_macro("m1", "Focus", "Ctrl+Alt+F")],
+        )];
+        assert!(find_hotkey_conflict(&libs, " ctrl + alt + f ", None).is_some());
+        assert!(find_hotkey_conflict(&libs, "Ctrl+Alt+F", Some("m1")).is_none());
+        assert!(find_hotkey_conflict(&libs, "", None).is_none());
+    }
+
+    #[test]
+    fn inspect_raw_library_json_rejects_oversized_and_unsupported_actions() {
+        let oversized = vec![b' '; MAX_IMPORT_BYTES + 1];
+        let preview =
+            inspect_raw_library_json(&oversized, "big.json".into(), "/tmp/big.json".into(), &[]);
+        assert!(!preview.valid);
+        assert!(preview.parse_error.unwrap().contains("safety limit"));
+
+        let unsupported = br#"{
+            "schema_version": 1,
+            "id": "ext",
+            "name": "External",
+            "macros": [{
+                "id": "m1",
+                "name": "Bad",
+                "actions": [{ "kind": "run_shell", "cmd": "ls" }]
+            }]
+        }"#;
+        let preview =
+            inspect_raw_library_json(unsupported, "bad.json".into(), "/tmp/bad.json".into(), &[]);
+        assert!(!preview.valid);
+        assert_eq!(preview.unsupported_actions.len(), 1);
+        assert_eq!(preview.unsupported_actions[0].kind, "run_shell");
+    }
+
+    #[test]
+    fn inspect_raw_library_json_defaults_schema_version_and_detects_collisions() {
+        let existing = vec![sample_library(
+            "local",
+            "Local",
+            vec![sample_macro("m0", "Existing", "Ctrl+Alt+F")],
+        )];
+        let raw = br#"{
+            "id": "shared",
+            "name": "Shared Pack",
+            "macros": [{
+                "id": "m1",
+                "name": "Imported Focus",
+                "hotkey": " Ctrl + Alt + F ",
+                "actions": [{ "kind": "type_text", "text": "hi" }]
+            }]
+        }"#;
+        let preview = inspect_raw_library_json(
+            raw,
+            "shared.json".into(),
+            "/tmp/shared.json".into(),
+            &existing,
+        );
+        assert!(preview.valid);
+        let lib = preview.library.expect("expected parsed library");
+        assert_eq!(lib.schema_version, CURRENT_SCHEMA_VERSION);
+        assert_eq!(lib.source, "imported");
+        assert_eq!(lib.macros[0].hotkey, "Ctrl+Alt+F");
+        assert_eq!(preview.collisions.len(), 1);
+        assert_eq!(preview.collisions[0].existing_macro_name, "Existing");
+    }
+
+    #[test]
+    fn inspect_raw_library_json_rejects_future_schema_and_duplicate_ids() {
+        let future = br#"{"schema_version": 99, "id": "f", "name": "Future", "macros": []}"#;
+        assert!(
+            !inspect_raw_library_json(future, "f.json".into(), "/tmp/f.json".into(), &[]).valid
+        );
+
+        let dup = br#"{
+            "schema_version": 1,
+            "id": "d",
+            "name": "Dup",
+            "macros": [
+                { "id": "same", "name": "One", "actions": [] },
+                { "id": "same", "name": "Two", "actions": [] }
+            ]
+        }"#;
+        assert!(!inspect_raw_library_json(dup, "d.json".into(), "/tmp/d.json".into(), &[]).valid);
+    }
+
+    #[test]
+    fn build_sync_conflicts_diffs_local_and_incoming_libraries() {
+        let mut modified_remote = sample_macro("m2", "Two", "Ctrl+Alt+2");
+        modified_remote
+            .actions
+            .push(Action::Delay { milliseconds: 50 });
+
+        let libs = vec![
+            sample_library(
+                "desk",
+                "Desk",
+                vec![
+                    sample_macro("m1", "One", "Ctrl+Alt+1"),
+                    sample_macro("m2", "Two", "Ctrl+Alt+2"),
+                    sample_macro("m3", "Local Only", ""),
+                ],
+            ),
+            sample_library(
+                "desk-incoming",
+                "Desk (sync copy)",
+                vec![
+                    sample_macro("m1", "One", "Ctrl+Alt+1"),
+                    modified_remote,
+                    sample_macro("m4", "Sync Added", "Ctrl+Alt+4"),
+                ],
+            ),
+        ];
+
+        let conflicts = build_sync_conflicts(&libs);
+        assert_eq!(conflicts.len(), 1);
+        let statuses: Vec<(&str, &str)> = conflicts[0]
+            .differences
+            .iter()
+            .map(|d| (d.macro_id.as_str(), d.status.as_str()))
+            .collect();
+        assert_eq!(
+            statuses,
+            vec![
+                ("m1", "unchanged"),
+                ("m2", "modified"),
+                ("m3", "only_in_local"),
+                ("m4", "added_in_sync"),
+            ]
+        );
+    }
 }

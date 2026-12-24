@@ -80,6 +80,26 @@ export interface Snapshot {
   load_issues: LoadIssue[];
   permissions: PermissionsStatus;
   status: string;
+  launch_at_login: "on" | "off" | "needs_approval";
+  shortcuts_paused: boolean;
+  notifications_enabled: boolean;
+  notification_permission:
+    | "granted"
+    | "denied"
+    | "not_determined"
+    | "unknown"
+    | "system"
+    | "unavailable";
+  check_updates: boolean;
+  install_updates: boolean;
+}
+
+export interface UpdateStatus {
+  current: string;
+  stage: "idle" | "checking" | "up_to_date" | "available" | "downloading" | "ready" | "failed";
+  version: string | null;
+  notes: string | null;
+  message: string | null;
 }
 
 export interface ShortcutCollision {
@@ -136,7 +156,7 @@ export function actionDetail(action: Action): string {
     case "delay":
       return `${action.milliseconds} ms`;
     case "window_action":
-      return action.action.replaceAll("_", " ");
+      return action.action.replace(/_/g, " ");
   }
 }
 

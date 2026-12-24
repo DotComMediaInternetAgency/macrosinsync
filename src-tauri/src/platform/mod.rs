@@ -30,6 +30,16 @@ impl fmt::Display for PlatformError {
 
 impl std::error::Error for PlatformError {}
 
+/// Whether the system starts the app at login, as the system reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoginItemStatus {
+    On,
+    Off,
+    /// Registered, but switched off or awaiting approval in system settings.
+    NeedsApproval,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PermissionsStatus {
     pub host_os: String,
@@ -112,7 +122,10 @@ pub fn parse_key_chord(raw: &str) -> Result<ParsedKeyChord, String> {
                         "cmdorctrl" | "commandorcontrol"
                     ) {
                         modifiers |= 8;
-                    } else if matches!(part.to_ascii_lowercase().as_str(), "cmd" | "command" | "super" | "meta" | "win") {
+                    } else if matches!(
+                        part.to_ascii_lowercase().as_str(),
+                        "cmd" | "command" | "super" | "meta" | "win"
+                    ) {
                         modifiers |= 8;
                     }
                 }
@@ -181,7 +194,7 @@ fn named_key_to_hid(name: &str) -> Option<u16> {
         let ch = name.chars().next()?;
         return char_to_hid(ch).map(|(hid, _)| hid);
     }
-    match name {
+    match name.to_ascii_lowercase().as_str() {
         "enter" | "return" => Some(0x28),
         "esc" | "escape" => Some(0x29),
         "backspace" | "bksp" => Some(0x2A),
@@ -224,6 +237,52 @@ pub trait PlatformDriver: Send + Sync {
     fn inject_text(&self, text: &str) -> Result<(), PlatformError>;
     fn inject_key_chord(&self, chord: ParsedKeyChord) -> Result<(), PlatformError>;
     fn perform_window_action(&self, action: WindowActionKind) -> Result<(), PlatformError>;
+
+    /// Blocks until the shortcut's modifier keys are up, so that they cannot
+    /// turn typed text into commands.
+    fn wait_for_modifier_release(&self) -> Result<(), PlatformError> {
+        Ok(())
+    }
+    fn login_item_status(&self) -> LoginItemStatus {
+        LoginItemStatus::Off
+    }
+    fn set_launch_at_login(&self, _enabled: bool) -> Result<(), PlatformError> {
+        Err(PlatformError::Unavailable(
+            "Launch at login is only supported on macOS and Windows.".into(),
+        ))
+    }
+    fn open_login_items(&self) -> Result<(), PlatformError> {
+        Ok(())
+    }
+    /// Only meaningful while the app is still finishing its launch.
+    fn launched_at_login(&self) -> bool {
+        false
+    }
+    fn session_locked(&self) -> bool {
+        false
+    }
+    /// Keeps the system from throttling a background app that waits for shortcuts.
+    fn prevent_app_nap(&self) {}
+}
+
+/// How long to wait for the shortcut keys to be released.
+pub const MODIFIER_RELEASE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Polls `held` until no modifier is down, or gives up after the timeout.
+pub fn wait_until_released(held: impl Fn() -> bool) -> Result<(), PlatformError> {
+    let started = std::time::Instant::now();
+    while held() {
+        if started.elapsed() >= MODIFIER_RELEASE_TIMEOUT {
+            return Err(PlatformError::Failed(
+                "Shortcut keys were still held, so nothing was typed. Release them and try again."
+                    .into(),
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    // Lets the target app see the key releases before input arrives.
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    Ok(())
 }
 
 pub fn native_driver() -> Box<dyn PlatformDriver> {
@@ -288,5 +347,60 @@ impl PlatformDriver for UnsupportedDriver {
         Err(PlatformError::Unavailable(
             "Window actions are only supported on macOS and Windows.".into(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_key_chord_supports_mixed_case_named_keys_and_modifiers() {
+        let chord = parse_key_chord("Ctrl+Alt+Right").expect("Ctrl+Alt+Right should parse");
+        assert_eq!(chord.hid_usage, 0x4F);
+        assert_eq!(chord.modifiers, 1 | 4);
+
+        let ret = parse_key_chord("Return").expect("Return should parse");
+        assert_eq!(ret.hid_usage, 0x28);
+        assert_eq!(ret.modifiers, 0);
+
+        let fn_key = parse_key_chord("Shift+F12").expect("Shift+F12 should parse");
+        assert_eq!(fn_key.hid_usage, 0x45);
+        assert_eq!(fn_key.modifiers, 2);
+    }
+
+    #[test]
+    fn parse_key_chord_handles_single_chars_and_errors() {
+        let upper = parse_key_chord("A").expect("single uppercase char should parse");
+        assert_eq!(upper.hid_usage, 0x04);
+        assert_eq!(upper.modifiers, 2);
+
+        assert!(parse_key_chord("").is_err());
+        assert!(parse_key_chord("Ctrl+Shift").is_err());
+        assert!(parse_key_chord("Ctrl+A+B").is_err());
+        assert!(parse_key_chord("Ctrl+NonExistentKey").is_err());
+    }
+
+    #[test]
+    fn window_action_and_monitor_rect_helpers_behave_as_expected() {
+        assert_eq!(
+            WindowActionKind::parse("Maximize"),
+            Some(WindowActionKind::Maximize)
+        );
+        assert_eq!(
+            WindowActionKind::parse("move_next_monitor"),
+            Some(WindowActionKind::MoveNextMonitor)
+        );
+        assert_eq!(WindowActionKind::parse("unknown"), None);
+
+        let rect = MonitorRect {
+            x: 0,
+            y: 0,
+            w: 1920,
+            h: 1080,
+        };
+        assert!(rect.contains_point(0, 0));
+        assert!(rect.contains_point(1919, 1079));
+        assert!(!rect.contains_point(1920, 1080));
     }
 }

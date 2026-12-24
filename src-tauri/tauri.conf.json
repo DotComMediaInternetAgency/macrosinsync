@@ -18,17 +18,34 @@
         "height": 840,
         "minWidth": 940,
         "minHeight": 640,
-        "center": true
+        "center": true,
+        "visible": false
       }
     ]
   },
   "bundle": {
     "active": true,
     "targets": "all",
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine"
+      }
+    },
     "icon": [
       "icons/icon.icns",
       "icons/icon.ico",
       "icons/icon.png"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/DotComMediaInternetAgency/macrosinsync/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

@@ -1,0 +1,22 @@
+# Changelog
+
+## [Unreleased]
+
+### Added
+
+- Launch at login, hidden start, one running copy, and Dock icon that follows the window.
+- Notifications for failed macros, lost Accessibility permission and sync conflicts.
+- Pause shortcuts, and tray items for it, launch at login and updates.
+- Signed updates from GitHub releases with **Check for updates** and **Install automatically**.
+
+### Changed
+
+- Sync applies a change made on one computer; only changes on both become a conflict.
+- macOS window actions use the Accessibility API instead of AppleScript.
+- The minimum macOS version is 13.
+
+### Fixed
+
+- Typing no longer starts while the shortcut's keys are still held.
+- macOS input no longer looks like physical input to tools such as InputInSync.
+- Named keys in key actions are matched regardless of case.

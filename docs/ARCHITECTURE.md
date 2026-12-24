@@ -24,6 +24,8 @@ flowchart LR
 | `src-tauri/src/model.rs` | Versioned macro and library structs (`schema_version: 1`), action/size/delay validation, collision checks, import inspection, and conflict diffs. |
 | `src-tauri/src/platform/` | Native `PlatformDriver` adapters (`macos.rs` and `windows.rs`) for OS permissions, key/text injection, monitor enumeration, and window control. |
 | Storage | App data `libraries/` + `backups/` + `sync-folder.json`, plus optional user-selected cloud-client folder. Provider clients handle remote transfer and credentials. |
+| `src-tauri/src/sync.rs` | Three-way reconciliation with the sync folder. |
+| `src-tauri/src/notify.rs`, `update.rs` | Native notifications; signed updates from GitHub releases. |
 | Community service (future) | Search, publishing, accounts, moderation, version metadata, and abuse reporting. Not yet built and never allowed to trigger local execution remotely. |
 
 ## Brand asset integration

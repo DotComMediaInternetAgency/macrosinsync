@@ -1,7 +1,9 @@
 use std::thread;
 use std::time::Duration;
 
-use windows_sys::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, RECT};
+use windows_sys::Win32::Foundation::{
+    CloseHandle, BOOL, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, HWND, LPARAM, RECT,
+};
 use windows_sys::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, MonitorFromWindow, HDC, HMONITOR, MONITORINFO,
     MONITOR_DEFAULTTONEAREST,
@@ -9,19 +11,36 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
+use windows_sys::Win32::System::Registry::{
+    RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ,
+    RRF_RT_REG_BINARY, RRF_RT_REG_SZ,
+};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, VK_CONTROL, VK_LWIN, VK_MENU, VK_RETURN,
-    VK_SHIFT,
+    GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, VK_CONTROL,
+    VK_LWIN, VK_MENU, VK_RETURN, VK_RWIN, VK_SHIFT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowRect, IsIconic, IsZoomed, SetWindowPos, ShowWindow, SWP_NOACTIVATE,
-    SWP_NOZORDER, SW_MAXIMIZE, SW_RESTORE,
+    GetForegroundWindow, GetWindowRect, IsIconic, IsZoomed, SetWindowPos, ShowWindow,
+    SWP_NOACTIVATE, SWP_NOZORDER, SW_MAXIMIZE, SW_RESTORE,
 };
 
 use crate::platform::{
-    MonitorRect, ParsedKeyChord, PermissionsStatus, PlatformDriver, PlatformError, WindowActionKind,
+    wait_until_released, LoginItemStatus, MonitorRect, ParsedKeyChord, PermissionsStatus,
+    PlatformDriver, PlatformError, WindowActionKind,
 };
+
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+/// Where Task Manager records that the user switched a startup entry off.
+const APPROVED_KEY: &str =
+    r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+const RUN_NAME: &str = "Macros in Sync";
+/// Marks a start made by the Run entry, so that the window stays hidden.
+const LOGIN_ARG: &str = "--login";
+
+fn wide(value: &str) -> Vec<u16> {
+    value.encode_utf16().chain(std::iter::once(0)).collect()
+}
 
 pub struct WindowsDriver;
 
@@ -151,7 +170,9 @@ impl PlatformDriver for WindowsDriver {
                     active.push("onedrive".into());
                 } else if name.contains("dropbox") && !active.iter().any(|s| s == "dropbox") {
                     active.push("dropbox".into());
-                } else if name.contains("googledrive") && !active.iter().any(|s| s == "google_drive") {
+                } else if name.contains("googledrive")
+                    && !active.iter().any(|s| s == "google_drive")
+                {
                     active.push("google_drive".into());
                 } else if name.contains("megasync") && !active.iter().any(|s| s == "mega") {
                     active.push("mega".into());
@@ -183,7 +204,7 @@ impl PlatformDriver for WindowsDriver {
                 continue;
             }
             let mut buf = [0u16; 2];
-            for &unit in ch.encode_utf16(&mut buf) {
+            for &mut unit in ch.encode_utf16(&mut buf) {
                 Self::send_vk(0, unit, KEYEVENTF_UNICODE);
                 Self::send_vk(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
             }
@@ -214,7 +235,11 @@ impl PlatformDriver for WindowsDriver {
 
         for &mvk in &mod_vks {
             let scan = unsafe { MapVirtualKeyW(u32::from(mvk), MAPVK_VK_TO_VSC) } as u16;
-            let ext = if mvk == VK_LWIN { KEYEVENTF_EXTENDEDKEY } else { 0 };
+            let ext = if mvk == VK_LWIN {
+                KEYEVENTF_EXTENDEDKEY
+            } else {
+                0
+            };
             Self::send_vk(mvk, scan, ext);
         }
 
@@ -230,7 +255,11 @@ impl PlatformDriver for WindowsDriver {
 
         for &mvk in mod_vks.iter().rev() {
             let scan = unsafe { MapVirtualKeyW(u32::from(mvk), MAPVK_VK_TO_VSC) } as u16;
-            let ext = if mvk == VK_LWIN { KEYEVENTF_EXTENDEDKEY } else { 0 };
+            let ext = if mvk == VK_LWIN {
+                KEYEVENTF_EXTENDEDKEY
+            } else {
+                0
+            };
             Self::send_vk(mvk, scan, ext | KEYEVENTF_KEYUP);
         }
         Ok(())
@@ -322,5 +351,95 @@ impl PlatformDriver for WindowsDriver {
                 Ok(())
             }
         }
+    }
+
+    fn wait_for_modifier_release(&self) -> Result<(), PlatformError> {
+        wait_until_released(|| {
+            [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN]
+                .iter()
+                // SAFETY: a plain read; the high bit means the key is down.
+                .any(|&key| unsafe { GetAsyncKeyState(i32::from(key)) } < 0)
+        })
+    }
+
+    fn login_item_status(&self) -> LoginItemStatus {
+        let (run, approved, name) = (wide(RUN_KEY), wide(APPROVED_KEY), wide(RUN_NAME));
+        // SAFETY: the strings are NUL-terminated; no data is requested.
+        let registered = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                run.as_ptr(),
+                name.as_ptr(),
+                RRF_RT_REG_SZ,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        } == ERROR_SUCCESS;
+        if !registered {
+            return LoginItemStatus::Off;
+        }
+        let mut data = [0u8; 12];
+        let mut size = data.len() as u32;
+        // SAFETY: `size` describes `data`.
+        let found = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                approved.as_ptr(),
+                name.as_ptr(),
+                RRF_RT_REG_BINARY,
+                std::ptr::null_mut(),
+                data.as_mut_ptr().cast(),
+                &mut size,
+            )
+        } == ERROR_SUCCESS;
+        // An odd first byte means the entry is switched off.
+        if found && data[0] & 1 == 1 {
+            LoginItemStatus::NeedsApproval
+        } else {
+            LoginItemStatus::On
+        }
+    }
+
+    fn set_launch_at_login(&self, enabled: bool) -> Result<(), PlatformError> {
+        let (key, name) = (wide(RUN_KEY), wide(RUN_NAME));
+        let status = if enabled {
+            let exe = std::env::current_exe().map_err(|e| PlatformError::Failed(e.to_string()))?;
+            // Quoted so that a path with spaces is not split at startup.
+            let value = wide(&format!("\"{}\" {LOGIN_ARG}", exe.display()));
+            // SAFETY: the byte length matches the NUL-terminated value.
+            unsafe {
+                RegSetKeyValueW(
+                    HKEY_CURRENT_USER,
+                    key.as_ptr(),
+                    name.as_ptr(),
+                    REG_SZ,
+                    value.as_ptr().cast(),
+                    std::mem::size_of_val(value.as_slice()) as u32,
+                )
+            }
+        } else {
+            // SAFETY: the strings are NUL-terminated.
+            unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr()) }
+        };
+        match status {
+            ERROR_SUCCESS => Ok(()),
+            ERROR_FILE_NOT_FOUND if !enabled => Ok(()),
+            code => Err(PlatformError::Failed(format!(
+                "Could not update the Windows startup entry (error {code})"
+            ))),
+        }
+    }
+
+    fn open_login_items(&self) -> Result<(), PlatformError> {
+        std::process::Command::new("explorer.exe")
+            .arg("ms-settings:startupapps")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| PlatformError::Failed(format!("Could not open Settings: {e}")))
+    }
+
+    fn launched_at_login(&self) -> bool {
+        std::env::args().any(|arg| arg == LOGIN_ARG)
     }
 }

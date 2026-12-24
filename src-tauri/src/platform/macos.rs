@@ -1,28 +1,143 @@
+use std::ffi::c_void;
 use std::process::Command;
+use std::sync::OnceLock;
 use std::thread;
 use std::time::Duration;
 
+use core_foundation::base::{CFTypeRef, TCFType};
+use core_foundation::boolean::CFBoolean;
+use core_foundation::dictionary::CFDictionaryRef;
+use core_foundation::string::{CFString, CFStringRef};
 use core_graphics::display::CGDisplay;
 use core_graphics::event::{CGEvent, CGEventFlags, CGEventTapLocation, EventField};
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
+use core_graphics::geometry::{CGPoint, CGSize};
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
+use objc2::{class, msg_send};
+use objc2_foundation::{
+    NSActivityOptions, NSAppleEventDescriptor, NSAppleEventManager, NSProcessInfo, NSString,
+};
+use objc2_service_management::{SMAppService, SMAppServiceStatus};
 
 use crate::platform::{
-    MonitorRect, ParsedKeyChord, PermissionsStatus, PlatformDriver, PlatformError, WindowActionKind,
+    wait_until_released, LoginItemStatus, MonitorRect, ParsedKeyChord, PermissionsStatus,
+    PlatformDriver, PlatformError, WindowActionKind,
 };
+
+type AXUIElementRef = *const c_void;
+const AX_SUCCESS: i32 = 0;
+const AX_VALUE_CGPOINT: u32 = 1;
+const AX_VALUE_CGSIZE: u32 = 2;
+/// Shift, Control, Option and Command in `CGEventFlags`.
+const MODIFIER_FLAGS: u64 = 0x0002_0000 | 0x0004_0000 | 0x0008_0000 | 0x0010_0000;
+const HID_SYSTEM_STATE: i32 = 1;
 
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
     fn AXIsProcessTrusted() -> bool;
+    fn AXUIElementCreateApplication(pid: i32) -> AXUIElementRef;
+    fn AXUIElementCopyAttributeValue(
+        element: AXUIElementRef,
+        attribute: CFStringRef,
+        value: *mut CFTypeRef,
+    ) -> i32;
+    fn AXUIElementSetAttributeValue(
+        element: AXUIElementRef,
+        attribute: CFStringRef,
+        value: CFTypeRef,
+    ) -> i32;
+    fn AXUIElementSetMessagingTimeout(element: AXUIElementRef, seconds: f32) -> i32;
+    fn AXValueCreate(kind: u32, value: *const c_void) -> CFTypeRef;
+    fn AXValueGetValue(value: CFTypeRef, kind: u32, out: *mut c_void) -> bool;
 }
+
+#[link(name = "AppKit", kind = "framework")]
+extern "C" {}
 
 #[link(name = "CoreGraphics", kind = "framework")]
 extern "C" {
     fn CGPreflightListenEventAccess() -> bool;
     fn CGRequestListenEventAccess() -> bool;
     fn CGRequestPostEventAccess() -> bool;
+    fn CGEventSourceFlagsState(state: i32) -> u64;
+    fn CGSessionCopyCurrentDictionary() -> CFDictionaryRef;
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    fn CFRelease(value: CFTypeRef);
+    fn CFDictionaryGetValue(dictionary: CFDictionaryRef, key: CFTypeRef) -> CFTypeRef;
+    fn CFBooleanGetValue(value: CFTypeRef) -> u8;
 }
 
 const EVENT_MARK: i64 = 0x4D49_5359; // "MISY"
+
+/// An owned Core Foundation reference, released when dropped.
+struct Owned(CFTypeRef);
+
+impl Drop for Owned {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            // SAFETY: the value came from a Create or Copy call.
+            unsafe { CFRelease(self.0) };
+        }
+    }
+}
+
+fn ax_copy(element: AXUIElementRef, name: &str) -> Option<Owned> {
+    let attribute = CFString::new(name);
+    let mut value: CFTypeRef = std::ptr::null();
+    // SAFETY: `element` is live and `value` receives an owned reference.
+    let status = unsafe {
+        AXUIElementCopyAttributeValue(element, attribute.as_concrete_TypeRef(), &mut value)
+    };
+    (status == AX_SUCCESS && !value.is_null()).then(|| Owned(value))
+}
+
+fn ax_set(element: AXUIElementRef, name: &str, value: CFTypeRef) -> bool {
+    let attribute = CFString::new(name);
+    // SAFETY: `element` and `value` are live for the duration of the call.
+    unsafe {
+        AXUIElementSetAttributeValue(element, attribute.as_concrete_TypeRef(), value) == AX_SUCCESS
+    }
+}
+
+fn frontmost_pid() -> Option<i32> {
+    // SAFETY: documented NSWorkspace and NSRunningApplication selectors.
+    unsafe {
+        let workspace: Retained<AnyObject> = msg_send![class!(NSWorkspace), sharedWorkspace];
+        let app: Option<Retained<AnyObject>> = msg_send![&*workspace, frontmostApplication];
+        let app = app?;
+        let pid: i32 = msg_send![&*app, processIdentifier];
+        Some(pid)
+    }
+}
+
+/// The focused window of the frontmost app, through the Accessibility API.
+fn front_window() -> Result<Owned, PlatformError> {
+    let missing = || PlatformError::Failed("No active window is available to control.".into());
+    let pid = frontmost_pid().ok_or_else(missing)?;
+    // SAFETY: returns an owned element for any process ID.
+    let app = Owned(unsafe { AXUIElementCreateApplication(pid) });
+    if app.0.is_null() {
+        return Err(missing());
+    }
+    // SAFETY: `app` is live.
+    unsafe { AXUIElementSetMessagingTimeout(app.0, 0.5) };
+    ax_copy(app.0, "AXFocusedWindow").ok_or_else(missing)
+}
+
+/// The app's own login item.
+fn login_service() -> Retained<SMAppService> {
+    // SAFETY: the class exists on macOS 13, the minimum this app supports.
+    unsafe { SMAppService::mainAppService() }
+}
+
+struct Activity(#[allow(dead_code)] Retained<ProtocolObject<dyn NSObjectProtocol>>);
+// SAFETY: the token is never used again; it only has to stay alive.
+unsafe impl Send for Activity {}
+unsafe impl Sync for Activity {}
 
 pub struct MacOsDriver;
 
@@ -46,9 +161,11 @@ impl MacOsDriver {
         })
     }
 
+    /// Posts at the session tap, as apps should. Events posted at the HID tap
+    /// look like physical input to tools such as InputInSync.
     fn post_event(ev: &CGEvent) {
         ev.set_integer_value_field(EventField::EVENT_SOURCE_USER_DATA, EVENT_MARK);
-        ev.post(CGEventTapLocation::HID);
+        ev.post(CGEventTapLocation::Session);
     }
 
     fn displays() -> Vec<MonitorRect> {
@@ -166,7 +283,11 @@ impl MacOsDriver {
         flags
     }
 
-    fn click_keycode(src: &CGEventSource, keycode: u16, flags: CGEventFlags) -> Result<(), PlatformError> {
+    fn click_keycode(
+        src: &CGEventSource,
+        keycode: u16,
+        flags: CGEventFlags,
+    ) -> Result<(), PlatformError> {
         let down = CGEvent::new_keyboard_event(src.clone(), keycode, true)
             .map_err(|_| PlatformError::Failed("CGEvent key down failed".into()))?;
         down.set_flags(flags);
@@ -176,73 +297,74 @@ impl MacOsDriver {
 
         let up = CGEvent::new_keyboard_event(src.clone(), keycode, false)
             .map_err(|_| PlatformError::Failed("CGEvent key up failed".into()))?;
-        up.set_flags(flags);
+        // Released with no flags, so no modifier is left looking held.
+        up.set_flags(CGEventFlags::empty());
         Self::post_event(&up);
         Ok(())
     }
 
-    fn front_window_bounds() -> Result<(i32, i32, i32, i32), PlatformError> {
-        let script = r#"tell application "System Events"
-            set p to first application process whose frontmost is true
-            if (count of windows of p) is 0 then error "No active window"
-            set w to window 1 of p
-            set pos to position of w
-            set sz to size of w
-            return (item 1 of pos as text) & "," & (item 2 of pos as text) & "," & (item 1 of sz as text) & "," & (item 2 of sz as text)
-        end tell"#;
-        let out = Command::new("osascript")
-            .args(["-e", script])
-            .output()
-            .map_err(|e| PlatformError::Failed(format!("Could not query front window: {e}")))?;
-        if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            return Err(PlatformError::Failed(if err.is_empty() {
-                "No frontmost application window is available.".into()
-            } else {
-                format!("Window inspection failed: {err}")
-            }));
+    fn window_bounds(window: AXUIElementRef) -> Result<(i32, i32, i32, i32), PlatformError> {
+        let unreadable = || PlatformError::Failed("Could not read the active window.".into());
+        let position = ax_copy(window, "AXPosition").ok_or_else(unreadable)?;
+        let size = ax_copy(window, "AXSize").ok_or_else(unreadable)?;
+        let mut point = CGPoint::new(0.0, 0.0);
+        let mut extent = CGSize::new(0.0, 0.0);
+        // SAFETY: each output matches the requested AXValue type.
+        let read = unsafe {
+            AXValueGetValue(
+                position.0,
+                AX_VALUE_CGPOINT,
+                (&mut point as *mut CGPoint).cast(),
+            ) && AXValueGetValue(size.0, AX_VALUE_CGSIZE, (&mut extent as *mut CGSize).cast())
+        };
+        if !read {
+            return Err(unreadable());
         }
-        let raw = String::from_utf8_lossy(&out.stdout);
-        let nums: Vec<i32> = raw
-            .trim()
-            .split(',')
-            .filter_map(|part| part.trim().parse::<i32>().ok())
-            .collect();
-        if nums.len() != 4 {
-            return Err(PlatformError::Failed(format!(
-                "Unexpected macOS window geometry: {}",
-                raw.trim()
-            )));
-        }
-        Ok((nums[0], nums[1], nums[2], nums[3]))
+        Ok((
+            point.x as i32,
+            point.y as i32,
+            extent.width as i32,
+            extent.height as i32,
+        ))
     }
 
-    fn set_front_window_bounds(x: i32, y: i32, w: i32, h: i32) -> Result<(), PlatformError> {
-        let script = format!(
-            r#"tell application "System Events"
-                set p to first application process whose frontmost is true
-                if (count of windows of p) is 0 then error "No active window"
-                set w to window 1 of p
-                try
-                    set value of attribute "AXMinimized" of w to false
-                end try
-                set position of w to {{{x}, {y}}}
-                set size of w to {{{w}, {h}}}
-            end tell"#
+    fn set_window_bounds(
+        window: AXUIElementRef,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+    ) -> Result<(), PlatformError> {
+        // Fails harmlessly for windows that are not minimized.
+        ax_set(
+            window,
+            "AXMinimized",
+            CFBoolean::false_value().as_CFTypeRef(),
         );
-        let out = Command::new("osascript")
-            .args(["-e", &script])
-            .output()
-            .map_err(|e| PlatformError::Failed(format!("Could not update front window: {e}")))?;
-        if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            return Err(PlatformError::Failed(if err.is_empty() {
-                "Failed to move or resize the frontmost window.".into()
-            } else {
-                format!("Window action failed: {err}")
-            }));
+        let point = CGPoint::new(f64::from(x), f64::from(y));
+        let extent = CGSize::new(f64::from(w), f64::from(h));
+        // SAFETY: each pointer matches the AXValue type it is created as.
+        let (position, size) = unsafe {
+            (
+                Owned(AXValueCreate(
+                    AX_VALUE_CGPOINT,
+                    (&point as *const CGPoint).cast(),
+                )),
+                Owned(AXValueCreate(
+                    AX_VALUE_CGSIZE,
+                    (&extent as *const CGSize).cast(),
+                )),
+            )
+        };
+        let moved = ax_set(window, "AXPosition", position.0);
+        let sized = ax_set(window, "AXSize", size.0);
+        if moved && sized {
+            Ok(())
+        } else {
+            Err(PlatformError::Failed(
+                "The active window refused to be moved or resized.".into(),
+            ))
         }
-        Ok(())
     }
 }
 
@@ -333,12 +455,16 @@ impl PlatformDriver for MacOsDriver {
                 for ch in clean.chars() {
                     let ch_len = ch.len_utf16();
                     if utf16_len + ch_len > 16 && !chunk.is_empty() {
-                        let down = CGEvent::new_keyboard_event(src.clone(), 0, true)
-                            .map_err(|_| PlatformError::Failed("CGEvent text down failed".into()))?;
+                        let down =
+                            CGEvent::new_keyboard_event(src.clone(), 0, true).map_err(|_| {
+                                PlatformError::Failed("CGEvent text down failed".into())
+                            })?;
                         down.set_string(&chunk);
+                        down.set_flags(CGEventFlags::empty());
                         Self::post_event(&down);
                         let up = CGEvent::new_keyboard_event(src.clone(), 0, false)
                             .map_err(|_| PlatformError::Failed("CGEvent text up failed".into()))?;
+                        up.set_flags(CGEventFlags::empty());
                         Self::post_event(&up);
                         thread::sleep(Duration::from_millis(4));
                         chunk.clear();
@@ -351,9 +477,11 @@ impl PlatformDriver for MacOsDriver {
                     let down = CGEvent::new_keyboard_event(src.clone(), 0, true)
                         .map_err(|_| PlatformError::Failed("CGEvent text down failed".into()))?;
                     down.set_string(&chunk);
+                    down.set_flags(CGEventFlags::empty());
                     Self::post_event(&down);
                     let up = CGEvent::new_keyboard_event(src.clone(), 0, false)
                         .map_err(|_| PlatformError::Failed("CGEvent text up failed".into()))?;
+                    up.set_flags(CGEventFlags::empty());
                     Self::post_event(&up);
                 }
             }
@@ -382,7 +510,8 @@ impl PlatformDriver for MacOsDriver {
         if displays.is_empty() {
             return Err(PlatformError::Failed("No active displays detected".into()));
         }
-        let (wx, wy, ww, wh) = Self::front_window_bounds()?;
+        let window = front_window()?;
+        let (wx, wy, ww, wh) = Self::window_bounds(window.0)?;
         let cx = wx + ww / 2;
         let cy = wy + wh / 2;
         let current_idx = displays
@@ -395,7 +524,13 @@ impl PlatformDriver for MacOsDriver {
         match action {
             WindowActionKind::Maximize => {
                 let top = usable_top(cur);
-                Self::set_front_window_bounds(cur.x, top, cur.w, (cur.h - (top - cur.y)).max(200))
+                Self::set_window_bounds(
+                    window.0,
+                    cur.x,
+                    top,
+                    cur.w,
+                    (cur.h - (top - cur.y)).max(200),
+                )
             }
             WindowActionKind::Restore => {
                 let top = usable_top(cur);
@@ -404,7 +539,7 @@ impl PlatformDriver for MacOsDriver {
                 let target_h = ((avail_h as f64) * 0.78).round() as i32;
                 let target_x = cur.x + (cur.w - target_w) / 2;
                 let target_y = top + (avail_h - target_h) / 2;
-                Self::set_front_window_bounds(target_x, target_y, target_w, target_h)
+                Self::set_window_bounds(window.0, target_x, target_y, target_w, target_h)
             }
             WindowActionKind::MoveNextMonitor => {
                 if displays.len() < 2 {
@@ -421,8 +556,88 @@ impl PlatformDriver for MacOsDriver {
                 let rel_y = (wy - cur.y).max(0);
                 let target_x = (next.x + rel_x).clamp(next.x, next.x + next.w - target_w);
                 let target_y = (top + rel_y).clamp(top, top + avail_h - target_h);
-                Self::set_front_window_bounds(target_x, target_y, target_w, target_h)
+                Self::set_window_bounds(window.0, target_x, target_y, target_w, target_h)
             }
         }
+    }
+
+    fn wait_for_modifier_release(&self) -> Result<(), PlatformError> {
+        // SAFETY: a plain read of the physical modifier state.
+        wait_until_released(|| unsafe {
+            CGEventSourceFlagsState(HID_SYSTEM_STATE) & MODIFIER_FLAGS != 0
+        })
+    }
+
+    fn login_item_status(&self) -> LoginItemStatus {
+        // SAFETY: a plain property read.
+        match unsafe { login_service().status() } {
+            SMAppServiceStatus::Enabled => LoginItemStatus::On,
+            SMAppServiceStatus::RequiresApproval => LoginItemStatus::NeedsApproval,
+            _ => LoginItemStatus::Off,
+        }
+    }
+
+    fn set_launch_at_login(&self, enabled: bool) -> Result<(), PlatformError> {
+        let service = login_service();
+        // SAFETY: called on the app's own service.
+        let result = unsafe {
+            if enabled {
+                service.registerAndReturnError()
+            } else {
+                service.unregisterAndReturnError()
+            }
+        };
+        match result {
+            Ok(()) => Ok(()),
+            // Already in the requested state, or waiting for the user's approval.
+            Err(_) if (self.login_item_status() != LoginItemStatus::Off) == enabled => Ok(()),
+            Err(error) => Err(PlatformError::Failed(
+                error.localizedDescription().to_string(),
+            )),
+        }
+    }
+
+    fn open_login_items(&self) -> Result<(), PlatformError> {
+        // SAFETY: the class exists on every supported macOS.
+        unsafe { SMAppService::openSystemSettingsLoginItems() };
+        Ok(())
+    }
+
+    fn launched_at_login(&self) -> bool {
+        let Some(event) = NSAppleEventManager::sharedAppleEventManager().currentAppleEvent() else {
+            return false;
+        };
+        // `keyAEPropData` is `keyAELaunchedAsLogInItem` for a login item.
+        let (key, login_item) = (u32::from_be_bytes(*b"prdt"), u32::from_be_bytes(*b"lgit"));
+        // SAFETY: the selector takes a four-character code and returns a descriptor.
+        let reason: Option<Retained<NSAppleEventDescriptor>> =
+            unsafe { msg_send![&*event, paramDescriptorForKeyword: key] };
+        reason.is_some_and(|reason| reason.enumCodeValue() == login_item)
+    }
+
+    fn session_locked(&self) -> bool {
+        // SAFETY: returns an owned dictionary, or null outside a GUI session.
+        let session = Owned(unsafe { CGSessionCopyCurrentDictionary() }.cast());
+        if session.0.is_null() {
+            return false;
+        }
+        let key = CFString::new("CGSSessionScreenIsLocked");
+        // SAFETY: the dictionary is live; the value is borrowed from it.
+        unsafe {
+            let value = CFDictionaryGetValue(session.0.cast(), key.as_CFTypeRef());
+            !value.is_null() && CFBooleanGetValue(value) != 0
+        }
+    }
+
+    fn prevent_app_nap(&self) {
+        static ACTIVITY: OnceLock<Activity> = OnceLock::new();
+        ACTIVITY.get_or_init(|| {
+            Activity(
+                NSProcessInfo::processInfo().beginActivityWithOptions_reason(
+                    NSActivityOptions::UserInitiatedAllowingIdleSystemSleep,
+                    &NSString::from_str("Waiting for macro shortcuts"),
+                ),
+            )
+        });
     }
 }
