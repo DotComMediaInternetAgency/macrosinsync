@@ -128,7 +128,6 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<Snapshot>(initialSnapshot);
   const [tab, setTab] = useState<NavTab>("Dashboard");
   const [settingsPage, setSettingsPage] = useState<SettingsPage>("general");
-  const [selectedMacroId, setSelectedMacroId] = useState("focus");
   const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(
     null,
   );
@@ -278,11 +277,6 @@ export default function App() {
       actions: payload.actions,
     });
     setSnapshot(next);
-    if (!payload.macroId) {
-      const targetLib = next.libraries.find((l) => l.id === payload.libraryId);
-      const created = targetLib?.macros[targetLib.macros.length - 1];
-      if (created) setSelectedMacroId(created.id);
-    }
     notify(payload.macroId ? "Macro updated" : "Macro created");
   }
 
@@ -410,8 +404,6 @@ export default function App() {
           {tab === "My Macros" && (
             <MacroWorkspace
               libraries={snapshot.libraries}
-              selectedMacroId={selectedMacroId}
-              onSelectMacro={setSelectedMacroId}
               onNewMacro={() =>
                 setEditorState({
                   open: true,

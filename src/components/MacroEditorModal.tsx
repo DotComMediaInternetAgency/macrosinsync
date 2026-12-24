@@ -494,7 +494,11 @@ export function MacroEditorModal({
           <div className="safe-device">
             <ShieldCheck size={15} />
             <span>
-              Runs on this device · {actions.length} step
+              {initialMacro?.created_by
+                ? `Made on ${initialMacro.created_by}`
+                : "Runs on this device"}
+              {initialMacro?.updated_by && ` · edited on ${initialMacro.updated_by}`} ·{" "}
+              {actions.length} step
               {actions.length === 1 ? "" : "s"} reviewed
             </span>
           </div>

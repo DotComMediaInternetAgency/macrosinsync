@@ -2070,23 +2070,25 @@ body:has(.tray-panel) {
   padding-top: 8px;
 }
 
-/* Edit button that appears on a macro row */
+/* Actions that appear on a macro row */
 .macro-row-wrap {
   position: relative;
   display: flex;
   flex-direction: column;
+  gap: 8px;
 }
 .macro-row-wrap .macro-row {
-  padding-right: 58px;
+  padding-right: 184px;
 }
-.macro-row-edit {
+.macro-row-actions {
   position: absolute;
-  top: 50%;
+  top: 22px;
   right: 12px;
-  transform: translateY(-50%);
+  display: flex;
+  gap: 6px;
   opacity: 0;
 }
-.macro-row-wrap:hover .macro-row-edit,
-.macro-row-edit:focus-visible {
+.macro-row-wrap:hover .macro-row-actions,
+.macro-row-actions:focus-within {
   opacity: 1;
 }

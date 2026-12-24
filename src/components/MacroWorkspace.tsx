@@ -8,7 +8,6 @@ import {
   Plus,
   Search,
   ShieldAlert,
-  ShieldCheck,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -18,16 +17,12 @@ import {
   LoadIssue,
   MacroDef,
   PermissionsStatus,
-  actionDetail,
-  actionTitle,
 } from "../types";
 
 interface MacroWorkspaceProps {
   libraries: LibraryInfo[];
-  selectedMacroId: string;
-  onSelectMacro: (id: string) => void;
   onNewMacro: () => void;
-  onEditMacro: (macro: MacroDef, libraryId: string, focusBuilder?: boolean) => void;
+  onEditMacro: (macro: MacroDef, libraryId: string) => void;
   onDeleteMacro: (macroId: string) => void;
   onRunMacro: (macroId: string) => void;
   onExportMacro: (macroId: string) => void;
@@ -45,8 +40,6 @@ interface MacroWorkspaceProps {
 
 export function MacroWorkspace({
   libraries,
-  selectedMacroId,
-  onSelectMacro,
   onNewMacro,
   onEditMacro,
   onDeleteMacro,
@@ -100,12 +93,6 @@ export function MacroWorkspace({
         .includes(q);
     });
   }, [flatMacros, activeTag, query]);
-
-  const activeEntry =
-    flatMacros.find((entry) => entry.macro.id === selectedMacroId) ??
-    filtered[0] ??
-    flatMacros[0] ??
-    null;
 
   const grouped = useMemo(() => {
     const map = new Map<string, { library: LibraryInfo; items: MacroDef[] }>();
@@ -192,7 +179,6 @@ export function MacroWorkspace({
         </div>
       )}
 
-      <div className="dashboard">
         <section className="card-panel" aria-label="Macro library list">
           <div className="section-head">
             <div className="section-title">
@@ -272,7 +258,6 @@ export function MacroWorkspace({
                   </div>
                   <div className="macro-list">
                     {items.map((m) => {
-                      const isSelected = activeEntry?.macro.id === m.id;
                       const hasWindowStep = m.actions.some(
                         (a) => a.kind === "window_action",
                       );
@@ -280,10 +265,10 @@ export function MacroWorkspace({
                         <div key={m.id} className="macro-row-wrap">
                           <button
                             type="button"
-                            className={`macro-row ${isSelected ? "selected" : ""}`}
+                            className="macro-row"
                             onClick={() => {
                               setConfirmDeleteId(null);
-                              onSelectMacro(m.id);
+                              onEditMacro(m, library.id);
                             }}
                           >
                             <div className="macro-row-left">
@@ -315,19 +300,79 @@ export function MacroWorkspace({
                             </div>
                             <kbd>{m.hotkey || "Unassigned"}</kbd>
                           </button>
-                          <button
-                            type="button"
-                            className="icon-button macro-row-edit"
-                            title={`Edit ${m.name}`}
-                            aria-label={`Edit ${m.name}`}
-                            onClick={() => {
-                              setConfirmDeleteId(null);
-                              onSelectMacro(m.id);
-                              onEditMacro(m, library.id, false);
-                            }}
-                          >
-                            <Edit3 size={15} />
-                          </button>
+                          <div className="macro-row-actions">
+                            <button
+                              type="button"
+                              className="icon-button"
+                              title={`Run ${m.name}`}
+                              aria-label={`Run ${m.name}`}
+                              disabled={m.actions.length === 0 || runningMacroId === m.id}
+                              onClick={() => onRunMacro(m.id)}
+                            >
+                              <Play size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-button"
+                              title={`Edit ${m.name}`}
+                              aria-label={`Edit ${m.name}`}
+                              onClick={() => {
+                                setConfirmDeleteId(null);
+                                onEditMacro(m, library.id);
+                              }}
+                            >
+                              <Edit3 size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-button"
+                              title={`Export ${m.name}`}
+                              aria-label={`Export ${m.name}`}
+                              onClick={() => onExportMacro(m.id)}
+                            >
+                              <Upload size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-button danger"
+                              title={`Delete ${m.name}`}
+                              aria-label={`Delete ${m.name}`}
+                              onClick={() => setConfirmDeleteId(m.id)}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                          {confirmDeleteId === m.id && (
+                            <div
+                              className="alert-banner warning"
+                              role="alertdialog"
+                              aria-label="Confirm macro deletion"
+                            >
+                              <div>
+                                <strong>Delete "{m.name}"?</strong>
+                                <p>This removes its shortcut and updates {library.id}.json.</p>
+                              </div>
+                              <div className="alert-actions">
+                                <button
+                                  type="button"
+                                  className="secondary"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  className="danger-btn"
+                                  onClick={() => {
+                                    setConfirmDeleteId(null);
+                                    onDeleteMacro(m.id);
+                                  }}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -347,202 +392,6 @@ export function MacroWorkspace({
             </button>
           </div>
         </section>
-
-        <aside className="card-panel" aria-label="Macro details inspector">
-          {activeEntry ? (
-            <>
-              <div className="detail-head">
-                <div>
-                  <span className="eyebrow">Macro details</span>
-                  <h2>{activeEntry.macro.name}</h2>
-                </div>
-                <div className="detail-head-actions">
-                  <button
-                    type="button"
-                    className="icon-button"
-                    title="Edit macro"
-                    aria-label="Edit macro"
-                    onClick={() =>
-                      onEditMacro(activeEntry.macro, activeEntry.library.id, false)
-                    }
-                  >
-                    <Edit3 size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button danger"
-                    title="Delete macro"
-                    aria-label="Delete macro"
-                    onClick={() => setConfirmDeleteId(activeEntry.macro.id)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              </div>
-
-              {confirmDeleteId === activeEntry.macro.id && (
-                <div
-                  className="alert-banner warning"
-                  style={{ marginTop: 12 }}
-                  role="alertdialog"
-                  aria-label="Confirm macro deletion"
-                >
-                  <div>
-                    <strong>Delete "{activeEntry.macro.name}"?</strong>
-                    <p>This removes its shortcut and updates {activeEntry.library.id}.json.</p>
-                  </div>
-                  <div className="alert-actions">
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => setConfirmDeleteId(null)}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="danger-btn"
-                      onClick={() => {
-                        setConfirmDeleteId(null);
-                        onDeleteMacro(activeEntry.macro.id);
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <p className="detail-desc">
-                {activeEntry.macro.description ||
-                  "No description provided. Review the action sequence below before running."}
-              </p>
-
-              <div className="hotkey-box">
-                <div className="hotkey-box-meta">
-                  <span>Global shortcut</span>
-                  <kbd>{activeEntry.macro.hotkey || "Not set"}</kbd>
-                </div>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() =>
-                    onEditMacro(activeEntry.macro, activeEntry.library.id, false)
-                  }
-                >
-                  Edit
-                </button>
-              </div>
-
-              <button
-                type="button"
-                className={`primary run-button ${runningMacroId === activeEntry.macro.id ? "running" : ""}`}
-                disabled={
-                  activeEntry.macro.actions.length === 0 ||
-                  runningMacroId === activeEntry.macro.id
-                }
-                onClick={() => onRunMacro(activeEntry.macro.id)}
-              >
-                <Play size={15} fill="currentColor" />
-                <span>
-                  {runningMacroId === activeEntry.macro.id
-                    ? "Running..."
-                    : "Run macro"}
-                </span>
-              </button>
-
-              <div className="steps-head">
-                <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
-                  Action sequence
-                </span>
-                <span>
-                  {activeEntry.macro.actions.length} step
-                  {activeEntry.macro.actions.length === 1 ? "" : "s"}
-                </span>
-              </div>
-
-              {activeEntry.macro.actions.length === 0 ? (
-                <div className="empty-card" style={{ padding: "22px 14px" }}>
-                  <p>No actions configured yet. Add a step to make this macro runnable.</p>
-                </div>
-              ) : (
-                <div className="steps-list">
-                  {activeEntry.macro.actions.map((step, idx) => (
-                    <div className="step-row" key={idx}>
-                      <div className="step-index-col">
-                        <span className="step-no">
-                          {String(idx + 1).padStart(2, "0")}
-                        </span>
-                        {idx + 1 < activeEntry.macro.actions.length && (
-                          <span
-                            className={`step-dot ${runningMacroId === activeEntry.macro.id ? "live" : ""}`}
-                            aria-hidden="true"
-                          />
-                        )}
-                      </div>
-                      <div className="step-body">
-                        <div className="step-body-top">
-                          <b>{actionTitle(step)}</b>
-                          {step.kind === "key_press" && <kbd>{step.key}</kbd>}
-                          {step.kind === "delay" && (
-                            <span className="pill">{step.milliseconds} ms</span>
-                          )}
-                          {step.kind === "type_text" && (
-                            <span className="pill">UTF-8</span>
-                          )}
-                          {step.kind === "window_action" && (
-                            <span className="pill amber">Native window</span>
-                          )}
-                        </div>
-                        {step.kind === "type_text" && (
-                          <div className="step-payload code">{step.text}</div>
-                        )}
-                        {step.kind !== "type_text" && (
-                          <div className="step-payload">{actionDetail(step)}</div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <button
-                type="button"
-                className="secondary full-width-btn"
-                onClick={() =>
-                  onEditMacro(activeEntry.macro, activeEntry.library.id, true)
-                }
-              >
-                <Plus size={14} /> Add or edit actions
-              </button>
-
-              <div className="detail-footer">
-                <div className="safe-device">
-                  <ShieldCheck size={15} />
-                  <span>
-                    {activeEntry.macro.created_by
-                      ? `Made on ${activeEntry.macro.created_by}`
-                      : "Runs on this device"}
-                    {activeEntry.macro.updated_by && ` · edited on ${activeEntry.macro.updated_by}`}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => onExportMacro(activeEntry.macro.id)}
-                >
-                  <Upload size={13} /> Export
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="empty-card">
-              <h3>Select a macro</h3>
-              <p>Choose any macro from the list to inspect its shortcut and steps.</p>
-            </div>
-          )}
-        </aside>
-      </div>
     </>
   );
 }
