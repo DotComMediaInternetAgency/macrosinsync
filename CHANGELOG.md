@@ -7,7 +7,8 @@
 - A shortcut can be changed for this computer only, while the macro stays in sync.
 - Numpad keys can be used in shortcuts, separate from the number row.
 - Statistics shared between your computers can be encrypted, under Settings → Sync.
-- A Community page shows a team's encrypted statistics, from a `team` folder you can share on its own.
+- A Community page shows a team's encrypted statistics, from a `team` folder you can share on its own, with Overview, Members and Manage tabs and each member's own figures.
+- The team's creator can rename it, remove members, issue a new invite code and delete the team. Your name in a team starts as your computer's name.
 
 Your statistics history is kept, and copied once to `stats.before-encryption.json` in app data.
 Computers still on 0.1.0 cannot read encrypted statistics.

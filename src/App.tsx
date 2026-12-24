@@ -3,11 +3,9 @@ import { listen } from "@tauri-apps/api/event";
 import {
   Cloud,
   Download,
-  Eye,
   FolderPlus,
   HelpCircle,
   Keyboard,
-  LogOut,
   Plus,
   RefreshCw,
   UserPlus,
@@ -22,7 +20,8 @@ import { OnboardingModal } from "./components/OnboardingModal";
 import { SettingsPage, SettingsView } from "./components/SettingsView";
 import { DashboardView, Range, RangeTabs } from "./components/DashboardView";
 import { Sidebar } from "./components/Sidebar";
-import { CommunityView, TeamDialog, useSharing } from "./components/Sharing";
+import { CommunityView, TeamDialog } from "./components/Community";
+import { useSharing } from "./components/Sharing";
 import { applyTheme } from "./themes";
 import { UpdateBanner, useUpdateStatus } from "./components/UpdateBanner";
 import {
@@ -414,12 +413,6 @@ export default function App() {
               {tab === "Community" && sharing.team && (
                 <>
                   <RangeTabs days={days} onChange={setDays} />
-                  <button type="button" className="secondary" onClick={() => setTeamDialog("share")}>
-                    <Eye size={15} /> Sharing
-                  </button>
-                  <button type="button" className="secondary" onClick={() => setTeamDialog("leave")}>
-                    <LogOut size={15} /> Leave
-                  </button>
                   <button type="button" className="primary" onClick={() => setTeamDialog("invite")}>
                     <UserPlus size={15} /> Invite
                   </button>

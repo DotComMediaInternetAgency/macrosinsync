@@ -19,7 +19,7 @@ Build, package, install, launch, release, and runtime operations are externally 
 
 - Post macOS input at the session event tap and wait for shortcut modifiers to be released before typing. HID-tap events look like physical input to tools such as InputInSync.
 - Global shortcuts go through `refresh_hotkeys` / `register_hotkey_safe`, which respect **Pause shortcuts** and never bind `-incoming` sync copies.
-- Sync only through `sync::reconcile`. Usage counts are published only through `sharing::publish` (`sync::publish_stats` and `team::publish`), and each computer writes and removes only its own files. Do not write to or delete from the sync folder anywhere else. Statistics never include macro text.
+- Sync only through `sync::reconcile`. Usage counts are published only through `sharing::publish` (`sync::publish_stats` and `team::publish`), and each computer writes and removes only its own files, except when the team's creator removes a member or deletes the team. Do not write to or delete from the sync folder anywhere else. Statistics never include macro text.
 - Launch at login shows the status the system reports and is never switched on without the user asking.
 - Never restart or install an update while a macro is typing. Never put macro text in notifications or logs.
 

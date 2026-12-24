@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::stats::DeviceStats;
+use crate::team::{Info, InfoState};
 use crate::vault::{self, Key};
 use crate::{sync, team, AppState};
 
@@ -26,6 +27,9 @@ struct Membership {
     file_id: String,
     name: String,
     share_names: bool,
+    /// This computer made the team and manages it.
+    #[serde(default)]
+    creator: bool,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -141,7 +145,13 @@ pub fn publish(state: &AppState, stats: &DeviceStats) {
     }
     if let (Some(membership), Some(key)) = (config.team, state.sharing.team_key()) {
         // A missing folder may be a cloud app that has not started yet.
-        if membership.folder.is_dir() {
+        // A closed team, or one with a new code, gets nothing more from here.
+        let welcome = match team::info(&membership.folder, &key) {
+            InfoState::Missing => true,
+            InfoState::Open(info) => !info.closed,
+            InfoState::Locked => false,
+        };
+        if membership.folder.is_dir() && welcome {
             let member = team::summary(stats, &membership.name, membership.share_names);
             if let Err(error) =
                 team::publish(&membership.folder, &membership.file_id, &key, &member)
@@ -162,6 +172,10 @@ fn republish(state: &AppState, app: &AppHandle) -> Result<(), String> {
 #[derive(Serialize)]
 pub struct TeamStatus {
     name: String,
+    team_name: String,
+    creator: bool,
+    /// "ok", "new_code", "closed" or "unavailable".
+    state: &'static str,
     share_names: bool,
     folder: String,
     problem: Option<String>,
@@ -174,6 +188,8 @@ pub struct SharingStatus {
     /// Computers whose statistics this one cannot read.
     locked: usize,
     team: Option<TeamStatus>,
+    /// This computer's name, offered as your name when creating or joining.
+    default_name: String,
 }
 
 #[tauri::command]
@@ -188,23 +204,55 @@ pub fn get_sharing(state: State<'_, AppState>) -> Result<SharingStatus, String> 
         .clone();
     let locked =
         sync_folder_of(&state).map_or(0, |folder| sync::other_stats(&folder, &own, key.as_ref()).1);
-    let team = config.team.map(|membership| TeamStatus {
-        problem: if state.sharing.team_key().is_none() {
-            Some("The team key is not in the keychain. Leave the team and join it again.".into())
-        } else if !membership.folder.is_dir() {
-            Some("The team folder is not available. Check your cloud app.".into())
-        } else {
-            None
-        },
-        name: membership.name,
-        share_names: membership.share_names,
-        folder: membership.folder.to_string_lossy().into_owned(),
+    adopt_team(&state);
+    let team = state.sharing.config().team.map(|membership| {
+        let info = state
+            .sharing
+            .team_key()
+            .map(|key| team::info(&membership.folder, &key));
+        let (status, problem) = match &info {
+            None => (
+                "unavailable",
+                Some("The team key is not in the keychain. Leave the team and join it again."),
+            ),
+            _ if !membership.folder.is_dir() => (
+                "unavailable",
+                Some("The team folder is not available. Check your cloud app."),
+            ),
+            Some(InfoState::Locked) => (
+                "new_code",
+                Some("The team has a new invite code. Enter it to keep sharing."),
+            ),
+            Some(InfoState::Open(info)) if info.closed => (
+                "closed",
+                Some("The creator has closed this team. Leave it to start or join another."),
+            ),
+            _ => ("ok", None),
+        };
+        TeamStatus {
+            team_name: match info {
+                Some(InfoState::Open(info)) => info.name,
+                _ => "Your team".into(),
+            },
+            creator: membership.creator,
+            state: status,
+            problem: problem.map(String::from),
+            name: membership.name,
+            share_names: membership.share_names,
+            folder: membership.folder.to_string_lossy().into_owned(),
+        }
     });
     Ok(SharingStatus {
         encrypted: config.encrypt_stats,
         key_missing: config.encrypt_stats && key.is_none(),
         locked,
         team,
+        default_name: state
+            .driver
+            .device_name()
+            .chars()
+            .take(team::MAX_NAME_CHARS)
+            .collect(),
     })
 }
 
@@ -270,6 +318,36 @@ fn member_name(name: &str) -> Result<String, String> {
     Ok(name)
 }
 
+/// A team made before it had a creator on record: the computer that keeps it in
+/// its own sync folder, alone so far, made it.
+fn adopt_team(state: &AppState) {
+    let mut config = state.sharing.config();
+    let (Some(membership), Some(key)) = (config.team.as_mut(), state.sharing.team_key()) else {
+        return;
+    };
+    let own_folder = sync_folder_of(state).map(|folder| folder.join(TEAM_DIR));
+    if membership.creator
+        || own_folder.as_ref() != Some(&membership.folder)
+        || team::info(&membership.folder, &key) != InfoState::Missing
+    {
+        return;
+    }
+    let (members, locked) = team::read(&membership.folder, &key);
+    if locked > 0 || members.iter().any(|(id, _)| *id != membership.file_id) {
+        return;
+    }
+    let info = Info {
+        name: "Your team".into(),
+        closed: false,
+    };
+    if team::write_info(&membership.folder, &key, &info).is_ok() {
+        membership.creator = true;
+        if let Err(error) = state.sharing.save(&state.root, config) {
+            eprintln!("MacrosInSync: could not record the team's creator: {error}");
+        }
+    }
+}
+
 fn join(
     state: &AppState,
     app: &AppHandle,
@@ -277,6 +355,7 @@ fn join(
     folder: PathBuf,
     name: String,
     share_names: bool,
+    creator: bool,
 ) -> Result<(), String> {
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     store_key(TEAM_ACCOUNT, vault::TEAM_CODE, &key)?;
@@ -292,6 +371,7 @@ fn join(
         file_id,
         name,
         share_names,
+        creator,
     });
     state.sharing.save(&state.root, config)?;
     republish(state, app)
@@ -300,6 +380,7 @@ fn join(
 /// Returns the invite code.
 #[tauri::command]
 pub fn create_team(
+    team_name: String,
     name: String,
     share_names: bool,
     app: AppHandle,
@@ -309,14 +390,20 @@ pub fn create_team(
         return Err("Leave your current team first.".into());
     }
     let name = member_name(&name)?;
+    let team_name = title(&team_name)?;
     let folder = sync_folder_of(&state)
         .ok_or("Connect a sync folder first.")?
         .join(TEAM_DIR);
-    if team::has_members(&folder) {
+    if team::occupied(&folder) {
         return Err("This folder already has a team. Join it with its invite code.".into());
     }
     let key = vault::new_key();
-    join(&state, &app, key, folder, name, share_names)?;
+    let info = Info {
+        name: team_name,
+        closed: false,
+    };
+    team::write_info(&folder, &key, &info)?;
+    join(&state, &app, key, folder, name, share_names, true)?;
     Ok(vault::to_code(vault::TEAM_CODE, &key))
 }
 
@@ -324,7 +411,11 @@ pub fn create_team(
 fn team_folder(folder: &Path, key: &Key) -> Option<PathBuf> {
     [folder.to_path_buf(), folder.join(TEAM_DIR)]
         .into_iter()
-        .find(|candidate| !team::read(candidate, key).0.is_empty())
+        .find(|candidate| match team::info(candidate, key) {
+            InfoState::Open(info) => !info.closed,
+            InfoState::Missing => !team::read(candidate, key).0.is_empty(),
+            InfoState::Locked => false,
+        })
 }
 
 /// Uses the team in your sync folder, or asks for the folder shared with you.
@@ -359,7 +450,7 @@ pub async fn join_team(
             )?
         }
     };
-    join(&state, &app, key, folder, name, share_names)?;
+    join(&state, &app, key, folder, name, share_names, false)?;
     Ok(true)
 }
 
@@ -384,6 +475,110 @@ pub fn show_team_code(state: State<'_, AppState>) -> Result<String, String> {
     Ok(vault::to_code(vault::TEAM_CODE, &key))
 }
 
+fn title(name: &str) -> Result<String, String> {
+    let name: String = name.trim().chars().take(team::MAX_NAME_CHARS).collect();
+    if name.is_empty() {
+        return Err("Enter a name for the team.".into());
+    }
+    Ok(name)
+}
+
+/// The team this computer created, with its folder and key.
+fn managed(state: &AppState) -> Result<(Membership, Key), String> {
+    let membership = state
+        .sharing
+        .config()
+        .team
+        .ok_or("You are not in a team.")?;
+    if !membership.creator {
+        return Err("Only the computer that created the team can do this.".into());
+    }
+    if !membership.folder.is_dir() {
+        return Err("The team folder is not available.".into());
+    }
+    let key = state.sharing.team_key().ok_or(KEY_MISSING)?;
+    Ok((membership, key))
+}
+
+#[tauri::command]
+pub fn rename_team(
+    team_name: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let (membership, key) = managed(&state)?;
+    let info = Info {
+        name: title(&team_name)?,
+        closed: false,
+    };
+    team::write_info(&membership.folder, &key, &info)?;
+    let _ = app.emit("stats-updated", ());
+    Ok(())
+}
+
+/// Issues a new invite code, and removes the given members' statistics. Only
+/// those given the new code can read or add anything from now on.
+#[tauri::command]
+pub fn new_team_code(
+    remove: Vec<String>,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let (membership, old) = managed(&state)?;
+    let info = match team::info(&membership.folder, &old) {
+        InfoState::Open(info) => info,
+        _ => Info {
+            name: "Your team".into(),
+            closed: false,
+        },
+    };
+    for id in remove.iter().filter(|id| **id != membership.file_id) {
+        // Only the names this folder lists, never a path from elsewhere.
+        if id.chars().all(|c| c.is_ascii_alphanumeric()) {
+            team::leave(&membership.folder, id)?;
+        }
+    }
+    let key = vault::new_key();
+    store_key(TEAM_ACCOUNT, vault::TEAM_CODE, &key)?;
+    state.sharing.keys.lock().map_err(|e| e.to_string())?.team = Some(key);
+    team::write_info(&membership.folder, &key, &info)?;
+    republish(&state, &app)?;
+    Ok(vault::to_code(vault::TEAM_CODE, &key))
+}
+
+/// For a member, after the creator issued a new code.
+#[tauri::command]
+pub fn enter_team_code(
+    code: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let membership = state
+        .sharing
+        .config()
+        .team
+        .ok_or("You are not in a team.")?;
+    let key = vault::from_code(vault::TEAM_CODE, &code)?;
+    if !matches!(team::info(&membership.folder, &key), InfoState::Open(info) if !info.closed) {
+        return Err("That code does not open this team.".into());
+    }
+    store_key(TEAM_ACCOUNT, vault::TEAM_CODE, &key)?;
+    state.sharing.keys.lock().map_err(|e| e.to_string())?.team = Some(key);
+    republish(&state, &app)
+}
+
+/// Ends the team for everyone, removing every member's statistics from it.
+#[tauri::command]
+pub fn close_team(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let (membership, key) = managed(&state)?;
+    let name = match team::info(&membership.folder, &key) {
+        InfoState::Open(info) => info.name,
+        _ => String::new(),
+    };
+    team::close(&membership.folder, &key, &name)?;
+    leave_team(app, state)
+}
+
 /// Removes this computer's statistics from the team folder, and its key.
 #[tauri::command]
 pub fn leave_team(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
@@ -402,6 +597,8 @@ pub fn leave_team(app: AppHandle, state: State<'_, AppState>) -> Result<(), Stri
 
 #[derive(Serialize)]
 pub struct TeamEntry {
+    /// The member's file name, used to remove them.
+    id: String,
     own: bool,
     #[serde(flatten)]
     member: team::Member,
@@ -425,6 +622,7 @@ pub async fn get_team(state: State<'_, AppState>) -> Result<TeamReport, String> 
             .into_iter()
             .map(|(id, member)| TeamEntry {
                 own: id == membership.file_id,
+                id,
                 member,
             })
             .collect(),

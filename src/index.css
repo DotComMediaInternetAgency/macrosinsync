@@ -2184,6 +2184,49 @@ body:has(.tray-panel) {
   color: var(--text-secondary);
 }
 
+.member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.member-list li,
+.member-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.member-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+}
+.member-row {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-inset);
+  color: var(--text);
+  text-align: left;
+}
+.member-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.member-row span:last-child {
+  align-items: flex-end;
+}
+.member-row small {
+  color: var(--text-muted);
+}
+
 .dialog-form {
   display: flex;
   flex-direction: column;

@@ -33,9 +33,11 @@ With encryption on (Settings → Sync), a computer writes `stats/<device id>.enc
 
 ## Team statistics
 
-A team is a `team` folder, created inside the sync folder and shareable on its own, plus a random key given out as a `mis-team-` invite code. Each computer writes only `team/<random id>.mis`: a chosen name and, per UTC day, runs, failures and characters typed. Macro names are included only if the member opts in; macro text never. Computers using one name are counted as one person. **Leave** removes this computer's file and key.
+A team is a `team` folder, created inside the sync folder and shareable on its own, plus a random key given out as a `mis-team-` invite code. Each computer writes only `team/<random id>.mis`: a chosen name and, per UTC day, runs, failures and characters typed. Macro names are included only if the member opts in; macro text never. Computers using one name are counted as one person. **Leave** removes this computer's file and key. A member's name starts as the computer's name.
 
-Every member holds the same key, so anyone with the key and the folder can read all of it, and could forge another member's file. Removing someone means making a new team, and what they saw stays seen. The cloud provider still sees file sizes and times.
+The creator's computer also writes `team/team.info` (encrypted: the team's name and whether it is closed) and can manage the team. **Remove** deletes that member's files and makes a new key; **New invite code** only changes the key. Members who stay enter the new code, and until then are missing from the figures. A computer that cannot open `team.info` writes nothing. **Delete team** marks it closed and removes every member's file from the folder; each person keeps their own history. These are the only times one computer removes another's file. Being the creator is recorded on that computer, not proven cryptographically.
+
+Every member holds the same key, so anyone with the key and the folder can read all of it, and could forge another member's file. Removing someone changes the key, but what they already saw stays seen, and they should also lose access to the folder in the cloud app. The cloud provider still sees file sizes and times.
 
 ## Renaming and deleting libraries
 

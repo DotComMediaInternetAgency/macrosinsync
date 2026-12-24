@@ -13,6 +13,68 @@ use crate::vault::{self, Key};
 const EXTENSION: &str = "mis";
 const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 pub const MAX_NAME_CHARS: usize = 40;
+const INFO_FILE: &str = "team.info";
+const INFO_CONTEXT: &str = "team/info";
+
+/// The team's name, and whether its creator has closed it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Info {
+    pub name: String,
+    pub closed: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum InfoState {
+    /// Teams made before the file existed, or not yet downloaded.
+    Missing,
+    Open(Info),
+    /// Sealed with another key: the creator issued a new code.
+    Locked,
+}
+
+pub fn info(folder: &Path, key: &Key) -> InfoState {
+    let path = folder.join(INFO_FILE);
+    let Ok(bytes) = fs::read(path) else {
+        return InfoState::Missing;
+    };
+    vault::open(key, INFO_CONTEXT, &bytes)
+        .ok()
+        .and_then(|plain| serde_json::from_slice::<Info>(&plain).ok())
+        .map_or(InfoState::Locked, |mut info| {
+            info.name = info.name.chars().take(MAX_NAME_CHARS).collect();
+            InfoState::Open(info)
+        })
+}
+
+pub fn write_info(folder: &Path, key: &Key, info: &Info) -> Result<(), String> {
+    fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let plain = serde_json::to_vec(info).map_err(|e| e.to_string())?;
+    let temporary = folder.join("team.tmp");
+    fs::write(&temporary, vault::seal(key, INFO_CONTEXT, &plain)?).map_err(|e| e.to_string())?;
+    fs::rename(temporary, folder.join(INFO_FILE)).map_err(|e| e.to_string())
+}
+
+/// Marks the team closed, for members to see, and removes their statistics.
+pub fn close(folder: &Path, key: &Key, name: &str) -> Result<(), String> {
+    write_info(
+        folder,
+        key,
+        &Info {
+            name: name.into(),
+            closed: true,
+        },
+    )?;
+    for (id, _) in member_files(folder) {
+        leave(folder, &id)?;
+    }
+    Ok(())
+}
+
+/// Whether a team is running in this folder, whatever its key.
+pub fn occupied(folder: &Path) -> bool {
+    !member_files(folder).is_empty()
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -97,10 +159,6 @@ fn member_files(folder: &Path) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
-pub fn has_members(folder: &Path) -> bool {
-    !member_files(folder).is_empty()
-}
-
 /// The members this key opens, and how many files it does not.
 pub fn read(folder: &Path, key: &Key) -> (Vec<(String, Member)>, usize) {
     let files = member_files(folder);
@@ -113,7 +171,7 @@ pub fn read(folder: &Path, key: &Key) -> (Vec<(String, Member)>, usize) {
     (members, locked)
 }
 
-/// Removes this computer's own file.
+/// Removes one member's file: this computer's own, or one the creator removes.
 pub fn leave(folder: &Path, id: &str) -> Result<(), String> {
     match fs::remove_file(file(folder, id)) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
@@ -125,6 +183,26 @@ pub fn leave(folder: &Path, id: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::model::MacroDef;
+
+    #[test]
+    fn a_new_code_and_a_closed_team_are_noticed() {
+        let folder = std::env::temp_dir().join(format!("mis-info-{}", std::process::id()));
+        let (old, new) = (vault::new_key(), vault::new_key());
+        assert_eq!(info(&folder, &old), InfoState::Missing);
+        let desk = Info {
+            name: "Desk".into(),
+            closed: false,
+        };
+        write_info(&folder, &old, &desk).unwrap();
+        publish(&folder, "one", &old, &Member::default()).unwrap();
+        write_info(&folder, &new, &desk).unwrap();
+        assert_eq!(info(&folder, &old), InfoState::Locked);
+
+        close(&folder, &new, "Desk").unwrap();
+        assert!(!occupied(&folder));
+        assert!(matches!(info(&folder, &new), InfoState::Open(i) if i.closed));
+        fs::remove_dir_all(folder).unwrap();
+    }
 
     #[test]
     fn a_team_sees_counts_and_names_only_when_shared() {
@@ -152,7 +230,7 @@ mod tests {
 
         assert_eq!(read(&folder, &vault::new_key()).1, 1);
         leave(&folder, "one").unwrap();
-        assert!(!has_members(&folder));
+        assert!(!occupied(&folder));
         fs::remove_dir_all(folder).unwrap();
     }
 }
