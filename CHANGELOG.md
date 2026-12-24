@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 First public release, for Macs with Apple silicon.
 
 **Opening it the first time:** this build is not notarised by Apple, so macOS blocks it. Move MacrosInSync to Applications, try to open it, then choose **Open Anyway** under System Settings → Privacy & Security.
