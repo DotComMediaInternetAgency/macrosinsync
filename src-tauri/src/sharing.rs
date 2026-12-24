@@ -1,5 +1,5 @@
 //! Settings and commands for encrypted statistics: your own across computers,
-//! and a team's. Keys live in the system's credential store, not in files.
+//! and a team's. Where the keys are kept is in `keystore`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,13 +12,12 @@ use tauri_plugin_dialog::DialogExt;
 use crate::stats::DeviceStats;
 use crate::team::{Info, InfoState};
 use crate::vault::{self, Key};
-use crate::{sync, team, AppState};
+use crate::{keystore, sync, team, AppState};
 
-const SERVICE: &str = "com.macrosinsync.app";
 const STATS_ACCOUNT: &str = "statistics-key";
 const TEAM_ACCOUNT: &str = "team-key";
 const TEAM_DIR: &str = "team";
-const KEY_MISSING: &str = "The key is not in this computer's keychain. Enter it again.";
+const KEY_MISSING: &str = "The key is no longer on this computer. Enter it again.";
 
 #[derive(Clone, Serialize, Deserialize)]
 struct Membership {
@@ -55,28 +54,6 @@ pub struct Sharing {
 
 fn config_path(root: &Path) -> PathBuf {
     root.parent().unwrap_or(root).join("sharing.json")
-}
-
-fn entry(account: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new(SERVICE, account).map_err(|e| e.to_string())
-}
-
-fn stored_key(account: &str, prefix: &str) -> Option<Key> {
-    let code = entry(account).ok()?.get_password().ok()?;
-    vault::from_code(prefix, &code).ok()
-}
-
-fn store_key(account: &str, prefix: &str, key: &Key) -> Result<(), String> {
-    entry(account)?
-        .set_password(&vault::to_code(prefix, key))
-        .map_err(|e| format!("Could not save the key in the keychain: {e}"))
-}
-
-fn forget_key(account: &str) {
-    // Absent is the normal case.
-    if let Ok(entry) = entry(account) {
-        let _ = entry.delete_credential();
-    }
 }
 
 impl Sharing {
@@ -133,12 +110,12 @@ pub fn load_keys(app: AppHandle) {
         let config = state.sharing.config();
         let stats = config
             .encrypt_stats
-            .then(|| stored_key(STATS_ACCOUNT, vault::STATS_CODE))
+            .then(|| keystore::load(&state.root, STATS_ACCOUNT, vault::STATS_CODE))
             .flatten();
         let team = config
             .team
             .as_ref()
-            .and_then(|_| stored_key(TEAM_ACCOUNT, vault::TEAM_CODE));
+            .and_then(|_| keystore::load(&state.root, TEAM_ACCOUNT, vault::TEAM_CODE));
         if let Ok(mut keys) = state.sharing.keys.lock() {
             keys.loading = false;
             // A key entered while waiting is newer than the stored one.
@@ -242,11 +219,13 @@ pub fn get_sharing(state: State<'_, AppState>) -> Result<SharingStatus, String> 
         let (status, problem) = match &info {
             None if state.sharing.loading() => (
                 "unavailable",
-                Some("Waiting for the keychain. If macOS asks, choose Always Allow."),
+                Some("Reading the key. If macOS asks for your Keychain once, choose Always Allow."),
             ),
             None => (
                 "unavailable",
-                Some("The team key is not in the keychain. Leave the team and join it again."),
+                Some(
+                    "The team key is no longer on this computer. Leave the team and join it again.",
+                ),
             ),
             _ if !membership.folder.is_dir() => (
                 "unavailable",
@@ -290,7 +269,7 @@ pub fn get_sharing(state: State<'_, AppState>) -> Result<SharingStatus, String> 
 }
 
 fn use_stats_key(state: &AppState, app: &AppHandle, key: Key) -> Result<(), String> {
-    store_key(STATS_ACCOUNT, vault::STATS_CODE, &key)?;
+    keystore::store(&state.root, STATS_ACCOUNT, vault::STATS_CODE, &key)?;
     state.sharing.keys.lock().map_err(|e| e.to_string())?.stats = Some(key);
     let mut config = state.sharing.config();
     config.encrypt_stats = true;
@@ -339,7 +318,7 @@ pub fn disable_stats_encryption(app: AppHandle, state: State<'_, AppState>) -> R
     config.encrypt_stats = false;
     state.sharing.save(&state.root, config)?;
     state.sharing.keys.lock().map_err(|e| e.to_string())?.stats = None;
-    forget_key(STATS_ACCOUNT);
+    keystore::forget(&state.root, STATS_ACCOUNT);
     republish(&state, &app)
 }
 
@@ -391,7 +370,7 @@ fn join(
     creator: bool,
 ) -> Result<(), String> {
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    store_key(TEAM_ACCOUNT, vault::TEAM_CODE, &key)?;
+    keystore::store(&state.root, TEAM_ACCOUNT, vault::TEAM_CODE, &key)?;
     state.sharing.keys.lock().map_err(|e| e.to_string())?.team = Some(key);
     let mut config = state.sharing.config();
     // Random, so the file name says nothing about who it belongs to.
@@ -572,7 +551,7 @@ pub fn new_team_code(
         }
     }
     let key = vault::new_key();
-    store_key(TEAM_ACCOUNT, vault::TEAM_CODE, &key)?;
+    keystore::store(&state.root, TEAM_ACCOUNT, vault::TEAM_CODE, &key)?;
     state.sharing.keys.lock().map_err(|e| e.to_string())?.team = Some(key);
     team::write_info(&membership.folder, &key, &info)?;
     republish(&state, &app)?;
@@ -595,7 +574,7 @@ pub fn enter_team_code(
     if !matches!(team::info(&membership.folder, &key), InfoState::Open(info) if !info.closed) {
         return Err("That code does not open this team.".into());
     }
-    store_key(TEAM_ACCOUNT, vault::TEAM_CODE, &key)?;
+    keystore::store(&state.root, TEAM_ACCOUNT, vault::TEAM_CODE, &key)?;
     state.sharing.keys.lock().map_err(|e| e.to_string())?.team = Some(key);
     republish(&state, &app)
 }
@@ -623,7 +602,7 @@ pub fn leave_team(app: AppHandle, state: State<'_, AppState>) -> Result<(), Stri
     }
     state.sharing.save(&state.root, config)?;
     state.sharing.keys.lock().map_err(|e| e.to_string())?.team = None;
-    forget_key(TEAM_ACCOUNT);
+    keystore::forget(&state.root, TEAM_ACCOUNT);
     let _ = app.emit("stats-updated", ());
     Ok(())
 }

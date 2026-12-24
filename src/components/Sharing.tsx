@@ -185,7 +185,7 @@ export function EncryptionCard({ synced }: { synced: boolean }) {
       {needsKey && (
         <p className="dialog-error" role="status">
           {status.key_missing
-            ? "The key is not in this computer's keychain, so nothing is shared until you enter it."
+            ? "The key is no longer on this computer, so nothing is shared until you enter it."
             : `${status.locked} computer${status.locked === 1 ? " is" : "s are"} encrypted with a key this one does not have.`}
         </p>
       )}

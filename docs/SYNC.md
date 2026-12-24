@@ -29,7 +29,7 @@ The local `stats.json` is the master copy: it is never encrypted or removed, so 
 
 ### Encryption
 
-With encryption on (Settings → Sync), a computer writes `stats/<device id>.enc` and removes its own `.json` only after the new file reads back. It never touches another computer's files; each switches over when the key is entered there. With the key missing, nothing is written rather than falling back to plain text. Turning it on without a folder applies when one is connected. Libraries are not encrypted.
+With encryption on (Settings → Sync), a computer writes `stats/<device id>.enc` and removes its own `.json` only after the new file reads back. It never touches another computer's files; each switches over when the key is entered there. Keys are stored as described in [Security](SECURITY.md#encrypted-statistics). With the key missing, nothing is written rather than falling back to plain text. Turning it on without a folder applies when one is connected. Libraries are not encrypted.
 
 ## Team statistics
 

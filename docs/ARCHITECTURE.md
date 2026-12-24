@@ -26,7 +26,7 @@ flowchart LR
 | Storage | App data `libraries/` + `backups/` + `sync-folder.json`, plus optional user-selected cloud-client folder. Provider clients handle remote transfer and credentials. |
 | `src-tauri/src/stats.rs` | Per-device usage counts. |
 | `src-tauri/src/local.rs` | This computer's own shortcuts and switches, and which macro each shortcut runs here. |
-| `src-tauri/src/sharing.rs`, `team.rs`, `vault.rs` | Encryption settings and commands, team files, and sealing. |
+| `src-tauri/src/sharing.rs`, `team.rs`, `vault.rs`, `keystore.rs` | Encryption settings and commands, team files, sealing, and where keys are kept. |
 | `src-tauri/src/sync.rs` | Three-way reconciliation with the sync folder. |
 | `src-tauri/src/notify.rs`, `update.rs` | Native notifications; signed updates from GitHub releases. |
 | Community service (future) | Search, publishing, accounts, moderation, version metadata, and abuse reporting. Not yet built and never allowed to trigger local execution remotely. |

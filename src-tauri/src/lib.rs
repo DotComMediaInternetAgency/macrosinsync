@@ -1,3 +1,4 @@
+mod keystore;
 mod local;
 mod model;
 mod notify;
