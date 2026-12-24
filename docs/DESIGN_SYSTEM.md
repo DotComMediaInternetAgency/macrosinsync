@@ -9,7 +9,7 @@ MacrosInSync is designed as a calm, capable automation desk inspired by the tact
 - **Sidebar:** Keycap Monogram brand mark (`brand/logo-mark-dark.png`), navigation (`Dashboard`, `My Macros`, `Libraries` with conflict count badge, `Settings`), and at the bottom a sync card: `In Sync`, `Syncing…`, `Folder offline`, `Needs attention` or `Not syncing`, with the folder name and last sync time (full path on hover).
 - **Header:** Page name, live backend status pill (permission warnings, offline sync folder, sync conflicts, load issues or sync readiness—never faked), and **Guide** button to reopen the onboarding tour. Copy is plain language: no file-format, API or internal terms where an everyday word works.
 - **Onboarding tutorial (`OnboardingModal`):** Automatically shown on first launch (using all three tactile keycap concepts from `brand/concepts/`), guiding users through creating macros, recording shortcuts, granting macOS/Windows OS permissions, configuring cloud folders, and inspecting shared JSON files.
-- **Dashboard** (start page): range switch, stat tiles, runs per day with a readout and table view, and bar lists for most used macros, and, once there is more than one computer, runs by computer and macros made per computer. One series per chart in the theme accent.
+- **Dashboard** (start page): range switch in the header actions, stat tiles, runs per day with a readout and table view, and bar lists for most used macros, and, once there is more than one computer, runs by computer and macros made per computer. One series per chart in the theme accent.
 - **Settings pages:** General, Appearance, Sync, Permissions and Updates.
 - **My Macros:** Searchable, tag-filterable macro list with a one-line preview of the typed text (otherwise the description), tags, an on/off switch, and tactile `<kbd>` shortcut badges in one column. Clicking a row opens the editor pop-up, which also shows the computer the macro was made and edited on; `Run`, `Edit`, `Duplicate`, `Export` and `Delete` icons appear on hover or keyboard focus, and `Delete` asks for confirmation in a pop-up. `Run` and `Test` open a pop-up (`Run` also runs that macro there) with a text field, a button per macro and a log of detected shortcuts; while shortcuts are paused a banner offers `Resume shortcuts`.
 - **Libraries:** Library overview cards (`local`, `imported`, and `(sync copy)` conflict cards), rename (name and file name), delete and import, each in a pop-up (`Modal.tsx`); create, rename, delete and import never expand inline, and a side-by-side **Sync Conflict Review** panel (`Keep local`, `Promote sync copy`, `Keep both`).
@@ -46,3 +46,7 @@ Running from the panel first hands the keyboard back to the app that was in use 
 ## Page headings
 
 Headings have no eyebrow text above them. Actions for a page sit in its header: `Test`, `New library` and `New macro` on My Macros; `Import library` and `New library` on Libraries; `Sync now`, `Recheck OS status` and `Check now` on their Settings pages. `New macro` is not shown elsewhere. Navigation, Settings tabs, segmented switches and filter chips carry an icon, and each dashboard figure has an icon box.
+
+## Buttons
+
+Every button with a text label also has a Lucide icon before it. Icon-only buttons carry an `aria-label` and a tooltip.

@@ -7,6 +7,8 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Unlink,
+  ExternalLink,
+  FolderCheck,
 } from "lucide-react";
 import {
   PermissionsStatus,
@@ -147,6 +149,7 @@ export function SettingsView({
                         className="secondary"
                         onClick={() => onSelectProvider(p.id)}
                       >
+                        <FolderCheck size={14} aria-hidden="true" />
                         Use folder
                       </button>
                     ))}
@@ -214,6 +217,7 @@ export function SettingsView({
                     className={permissions.accessibility ? "secondary" : "primary"}
                     onClick={() => onRequestPermission("accessibility")}
                   >
+                    <ExternalLink size={14} aria-hidden="true" />
                     {permissions.accessibility ? "Open Settings" : "Grant Access"}
                   </button>
                 </div>
@@ -238,6 +242,7 @@ export function SettingsView({
                   className="secondary"
                   onClick={() => onOpenPermissionSettings("input_monitoring")}
                 >
+                  <ExternalLink size={14} aria-hidden="true" />
                   Open Settings
                 </button>
               </div>
@@ -304,6 +309,7 @@ export function SettingsView({
             <div className="perm-card">
               <span>Switched off in system settings.</span>
               <button type="button" className="secondary" onClick={onOpenLoginItems}>
+                <ExternalLink size={14} aria-hidden="true" />
                 Open Settings
               </button>
             </div>

@@ -1,4 +1,4 @@
-import { AlertTriangle, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ShieldCheck, Download, X } from "lucide-react";
 import { ImportPreview, actionDetail, actionTitle } from "../types";
 
 interface Props {
@@ -43,6 +43,7 @@ export function ImportReview({ preview, onConfirm, onDiscard }: Props) {
             </div>
           </div>
           <button type="button" className="secondary" onClick={onDiscard}>
+            <X size={14} aria-hidden="true" />
             Dismiss
           </button>
         </div>
@@ -119,6 +120,7 @@ export function ImportReview({ preview, onConfirm, onDiscard }: Props) {
                 className="secondary"
                 onClick={onDiscard}
               >
+                <X size={14} aria-hidden="true" />
                 Discard
               </button>
               <button
@@ -128,6 +130,7 @@ export function ImportReview({ preview, onConfirm, onDiscard }: Props) {
                   onConfirm(preview.file_path, preview.collisions.length > 0)
                 }
               >
+                <Download size={14} aria-hidden="true" />
                 Import library (manual run only)
               </button>
             </div>

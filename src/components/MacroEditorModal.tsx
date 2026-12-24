@@ -11,6 +11,8 @@ import {
   Upload,
   Type,
   X,
+  Check,
+  Eraser,
 } from "lucide-react";
 import {
   type FormEvent,
@@ -308,6 +310,7 @@ export function MacroEditorModal({
                   className="chip-btn"
                   onClick={() => setHotkey("")}
                 >
+                  <Eraser size={14} aria-hidden="true" />
                   Clear
                 </button>
               )}
@@ -527,6 +530,7 @@ export function MacroEditorModal({
           </div>
           <div className="alert-actions">
             <button type="button" className="secondary" onClick={onClose}>
+              <X size={14} aria-hidden="true" />
               Cancel
             </button>
             <button
@@ -534,6 +538,7 @@ export function MacroEditorModal({
               className="primary"
               disabled={saving || !!duplicateMacro}
             >
+              <Check size={14} aria-hidden="true" />
               {saving ? "Saving..." : initialMacro ? "Save changes" : "Create macro"}
             </button>
           </div>

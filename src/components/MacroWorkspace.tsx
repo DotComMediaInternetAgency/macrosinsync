@@ -12,6 +12,11 @@ import {
   ShieldAlert,
   Trash2,
   Upload,
+  Download,
+  ExternalLink,
+  FilterX,
+  RefreshCw,
+  X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -141,9 +146,11 @@ export function MacroWorkspace({
               className="primary"
               onClick={() => onOpenPermissionSettings("accessibility")}
             >
+              <ExternalLink size={14} aria-hidden="true" />
               Open System Settings
             </button>
             <button type="button" className="secondary" onClick={onRefreshPermissions}>
+              <RefreshCw size={14} aria-hidden="true" />
               Recheck
             </button>
           </div>
@@ -161,6 +168,7 @@ export function MacroWorkspace({
           </div>
           <div className="alert-actions">
             <button type="button" className="primary" onClick={onResumeShortcuts}>
+              <Play size={14} aria-hidden="true" />
               Resume shortcuts
             </button>
           </div>
@@ -207,6 +215,7 @@ export function MacroWorkspace({
           </div>
           <div className="alert-actions">
             <button type="button" className="secondary" onClick={onClearRunError}>
+              <X size={14} aria-hidden="true" />
               Dismiss
             </button>
           </div>
@@ -264,6 +273,7 @@ export function MacroWorkspace({
                 </button>
                 {flatMacros.length === 0 ? (
                   <button type="button" className="secondary" onClick={onImportLibrary}>
+                    <Download size={14} aria-hidden="true" />
                     Import library
                   </button>
                 ) : (
@@ -275,6 +285,7 @@ export function MacroWorkspace({
                       setActiveTag("All");
                     }}
                   >
+                    <FilterX size={14} aria-hidden="true" />
                     Clear filter
                   </button>
                 )}

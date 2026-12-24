@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useId } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { X, Trash2 } from "lucide-react";
 
 interface ModalProps {
   title: string;
@@ -64,9 +64,11 @@ export function ConfirmDelete({ name, detail, onCancel, onDelete }: ConfirmDelet
       <p className="dialog-text">{detail}</p>
       <div className="alert-actions dialog-actions">
         <button type="button" className="secondary" autoFocus onClick={onCancel}>
+          <X size={14} aria-hidden="true" />
           Cancel
         </button>
         <button type="button" className="danger-btn" onClick={onDelete}>
+          <Trash2 size={14} aria-hidden="true" />
           Delete
         </button>
       </div>

@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   Sparkles,
   X,
+  Check,
+  Settings2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import keycapMonogram from "../../brand/concepts/keycap-monogram/app-icon.iconset/icon_128x128.png";
@@ -153,6 +155,7 @@ export function OnboardingModal({
                       className="primary"
                       onClick={() => onRequestPermission("accessibility")}
                     >
+                      <ShieldCheck size={14} aria-hidden="true" />
                       Grant Access
                     </button>
                   )}
@@ -185,6 +188,7 @@ export function OnboardingModal({
                       onClose();
                     }}
                   >
+                    <Settings2 size={14} aria-hidden="true" />
                     Open Settings
                   </button>
                 </div>
@@ -277,6 +281,7 @@ export function OnboardingModal({
               </button>
             ) : (
               <button type="button" className="primary" onClick={onClose}>
+                <Check size={14} aria-hidden="true" />
                 Done
               </button>
             )}

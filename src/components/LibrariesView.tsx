@@ -1,4 +1,15 @@
-import { AlertTriangle, Edit3, ShieldCheck, Trash2, Upload } from "lucide-react";
+import {
+  AlertTriangle,
+  Edit3,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  Check,
+  CloudDownload,
+  Copy,
+  HardDrive,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { ImportPreview, LibraryInfo, SyncConflict, formatRelativeTime } from "../types";
 import { ImportReview } from "./ImportReview";
@@ -79,6 +90,7 @@ export function LibrariesView({
             </label>
             <div className="alert-actions dialog-actions">
               <button type="button" className="secondary" onClick={() => setRenaming(null)}>
+                <X size={14} aria-hidden="true" />
                 Cancel
               </button>
               <button
@@ -86,6 +98,7 @@ export function LibrariesView({
                 className="primary"
                 disabled={!renaming.name.trim() || !renaming.file.trim()}
               >
+                <Check size={14} aria-hidden="true" />
                 Save
               </button>
             </div>
@@ -308,6 +321,7 @@ export function LibrariesView({
                       )
                     }
                   >
+                    <HardDrive size={14} aria-hidden="true" />
                     Keep local
                   </button>
                   <button
@@ -321,6 +335,7 @@ export function LibrariesView({
                       )
                     }
                   >
+                    <CloudDownload size={14} aria-hidden="true" />
                     Promote sync copy
                   </button>
                   <button
@@ -334,6 +349,7 @@ export function LibrariesView({
                       )
                     }
                   >
+                    <Copy size={14} aria-hidden="true" />
                     Keep both
                   </button>
                 </div>

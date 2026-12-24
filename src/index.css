@@ -351,6 +351,10 @@ select:focus-visible,
 }
 
 .subtle-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   width: 100%;
   border: 1px solid var(--border-strong);
   border-radius: var(--control-radius);

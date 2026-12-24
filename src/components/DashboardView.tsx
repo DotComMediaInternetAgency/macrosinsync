@@ -80,9 +80,33 @@ function Bars({ rows, unit, empty }: { rows: Row[]; unit: string; empty: string 
   );
 }
 
-export function DashboardView({ libraries, synced }: { libraries: LibraryInfo[]; synced: boolean }) {
+export type Range = (typeof RANGES)[number];
+
+/** The Dashboard's period switch, shown with the page's header actions. */
+export function RangeTabs({ days, onChange }: { days: Range; onChange: (days: Range) => void }) {
+  return (
+    <div className="segmented" role="group" aria-label="Time range">
+      {RANGES.map((range) => {
+        const Icon = RANGE_ICONS[range];
+        return (
+          <button key={range} type="button" aria-pressed={days === range} onClick={() => onChange(range)}>
+            <Icon size={14} aria-hidden="true" />
+            {range} days
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+interface DashboardProps {
+  libraries: LibraryInfo[];
+  synced: boolean;
+  days: Range;
+}
+
+export function DashboardView({ libraries, synced, days }: DashboardProps) {
   const [report, setReport] = useState<StatsReport>({ device_id: "", devices: [] });
-  const [days, setDays] = useState<(typeof RANGES)[number]>(30);
   const [hover, setHover] = useState<number | null>(null);
 
   useEffect(() => {
@@ -117,18 +141,6 @@ export function DashboardView({ libraries, synced }: { libraries: LibraryInfo[];
 
   return (
     <div className="stats">
-      <div className="segmented" role="group" aria-label="Time range">
-        {RANGES.map((range) => {
-          const Icon = RANGE_ICONS[range];
-          return (
-          <button key={range} type="button" aria-pressed={days === range} onClick={() => setDays(range)}>
-            <Icon size={14} aria-hidden="true" />
-            {range} days
-          </button>
-          );
-        })}
-      </div>
-
       <div className="stat-tiles">
         {(
           [

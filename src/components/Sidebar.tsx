@@ -8,6 +8,7 @@ import {
   Library,
   RefreshCw,
   Settings2,
+  FolderOpen,
 } from "lucide-react";
 import logoMark from "../../brand/logo-mark-dark.png";
 import { NavTab, formatRelativeTime } from "../types";
@@ -119,6 +120,7 @@ export function Sidebar({
               : "Choose a cloud folder to sync your libraries."}
           </p>
           <button type="button" className="subtle-button" onClick={onConnectSync}>
+            <FolderOpen size={14} aria-hidden="true" />
             {syncPath ? "Change folder" : "Connect folder"}
           </button>
         </div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { X } from "lucide-react";
+import { X, Check, Eraser, Play } from "lucide-react";
 import { LibraryInfo, MacroDef, MacroRunEvent } from "../types";
 
 interface Props {
@@ -95,6 +95,7 @@ export function ShortcutTesterModal({ libraries, runMacroId, paused, onResume, o
             </div>
             <div className="alert-actions">
               <button type="button" className="primary" onClick={onResume}>
+                <Play size={14} aria-hidden="true" />
                 Resume shortcuts
               </button>
             </div>
@@ -138,9 +139,11 @@ export function ShortcutTesterModal({ libraries, runMacroId, paused, onResume, o
               field.current?.focus();
             }}
           >
+            <Eraser size={14} aria-hidden="true" />
             Clear
           </button>
           <button type="button" className="primary" onClick={onClose}>
+            <Check size={14} aria-hidden="true" />
             Done
           </button>
         </div>

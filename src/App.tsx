@@ -17,7 +17,7 @@ import { MacroWorkspace } from "./components/MacroWorkspace";
 import { ShortcutTesterModal } from "./components/ShortcutTesterModal";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { SettingsPage, SettingsView } from "./components/SettingsView";
-import { DashboardView } from "./components/DashboardView";
+import { DashboardView, Range, RangeTabs } from "./components/DashboardView";
 import { Sidebar } from "./components/Sidebar";
 import { applyTheme } from "./themes";
 import { UpdateBanner, useUpdateStatus } from "./components/UpdateBanner";
@@ -133,6 +133,7 @@ export default function App() {
   const [lastRunError, setLastRunError] = useState<string | null>(null);
   const update = useUpdateStatus();
   const [syncing, setSyncing] = useState(false);
+  const [days, setDays] = useState<Range>(30);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
 
   // Open when set; a macro id also runs that macro inside the pop-up.
@@ -368,6 +369,7 @@ export default function App() {
             </div>
 
             <div className="heading-actions">
+              {tab === "Dashboard" && <RangeTabs days={days} onChange={setDays} />}
               {tab === "My Macros" && (
                 <>
                   <button type="button" className="secondary" onClick={() => setTester({ macroId: null })}>
@@ -438,7 +440,7 @@ export default function App() {
           <UpdateBanner status={update} />
 
           {tab === "Dashboard" && (
-            <DashboardView libraries={snapshot.libraries} synced={Boolean(snapshot.sync_path)} />
+            <DashboardView days={days} libraries={snapshot.libraries} synced={Boolean(snapshot.sync_path)} />
           )}
 
           {tab === "My Macros" && (
@@ -666,6 +668,7 @@ export default function App() {
                 className="secondary"
                 onClick={() => setShowNewLibrary(false)}
               >
+                <X size={14} aria-hidden="true" />
                 Cancel
               </button>
               <button
@@ -673,6 +676,7 @@ export default function App() {
                 className="primary"
                 disabled={!newLibraryName.trim()}
               >
+                <FolderPlus size={14} aria-hidden="true" />
                 Create library
               </button>
             </div>

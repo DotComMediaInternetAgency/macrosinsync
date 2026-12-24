@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Download, LoaderCircle } from "lucide-react";
+import { Download, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { UpdateStatus } from "../types";
 
@@ -59,6 +59,7 @@ export function UpdateBanner({ status }: { status: UpdateStatus | null }) {
       {!busy && (
         <div className="update-banner-actions">
           <button type="button" className="secondary" onClick={() => setLater(key)}>
+            <X size={14} aria-hidden="true" />
             {action ? "Later" : "OK"}
           </button>
           {action && (
@@ -67,6 +68,7 @@ export function UpdateBanner({ status }: { status: UpdateStatus | null }) {
               className="primary"
               onClick={() => void invoke("install_update").catch(() => {})}
             >
+              <RefreshCw size={14} aria-hidden="true" />
               {action}
             </button>
           )}
