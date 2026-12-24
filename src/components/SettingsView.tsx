@@ -18,7 +18,7 @@ import {
   formatRelativeTime,
 } from "../types";
 import { THEMES, ThemeId } from "../themes";
-import { describeUpdate } from "./UpdateBanner";
+import { describeUpdate, UpdateButton } from "./UpdateBanner";
 import { EncryptionCard } from "./Sharing";
 
 const PAGES = [
@@ -383,6 +383,7 @@ export function SettingsView({
             <span role="status" style={{ fontSize: 11, color: "var(--text-muted)" }}>
               {update ? describeUpdate(update) : ""}
             </span>
+            <UpdateButton status={update} />
           </div>
         </section>
         )}

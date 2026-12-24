@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- A new version is offered in a pop-up with readable release notes, instead of a notice in the page. **Later** closes it; Settings → Updates keeps the button.
+
 ## [0.1.1] - 2026-12-24
 
 For Macs with Apple silicon. This build is not notarised by Apple: on a first install, try to open it, then choose **Open Anyway** under System Settings → Privacy & Security.

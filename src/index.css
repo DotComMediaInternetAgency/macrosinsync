@@ -658,12 +658,31 @@ kbd,
 .notice-text strong + div {
   color: var(--text-secondary);
 }
-.notice .notice-notes {
-  max-height: 72px;
-  margin: 4px 0 0;
+
+.release-notes {
+  max-height: 44vh;
   overflow-y: auto;
-  white-space: pre-wrap;
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--text-secondary);
+}
+.release-notes h3 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  color: var(--text);
+}
+.release-notes p {
+  margin: 4px 0;
+}
+.release-notes .release-item {
+  padding-left: 14px;
+  text-indent: -10px;
+}
+.release-item::before {
+  content: "•";
+  display: inline-block;
+  width: 10px;
+  text-indent: 0;
 }
 
 .alert-actions {
