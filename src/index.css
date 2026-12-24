@@ -2069,3 +2069,24 @@ body:has(.tray-panel) {
   border-top: 1px solid var(--divider);
   padding-top: 8px;
 }
+
+/* Edit button that appears on a macro row */
+.macro-row-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.macro-row-wrap .macro-row {
+  padding-right: 58px;
+}
+.macro-row-edit {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+.macro-row-wrap:hover .macro-row-edit,
+.macro-row-edit:focus-visible {
+  opacity: 1;
+}

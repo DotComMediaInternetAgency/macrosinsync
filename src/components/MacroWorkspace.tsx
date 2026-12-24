@@ -277,44 +277,58 @@ export function MacroWorkspace({
                         (a) => a.kind === "window_action",
                       );
                       return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          className={`macro-row ${isSelected ? "selected" : ""}`}
-                          onClick={() => {
-                            setConfirmDeleteId(null);
-                            onSelectMacro(m.id);
-                          }}
-                        >
-                          <div className="macro-row-left">
-                            <div className="macro-glyph">
-                              {hasWindowStep ? (
-                                <Monitor size={16} />
-                              ) : (
-                                <Command size={16} />
-                              )}
-                            </div>
-                            <div className="macro-summary">
-                              <div className="macro-title-line">
-                                <b>{m.name}</b>
+                        <div key={m.id} className="macro-row-wrap">
+                          <button
+                            type="button"
+                            className={`macro-row ${isSelected ? "selected" : ""}`}
+                            onClick={() => {
+                              setConfirmDeleteId(null);
+                              onSelectMacro(m.id);
+                            }}
+                          >
+                            <div className="macro-row-left">
+                              <div className="macro-glyph">
+                                {hasWindowStep ? (
+                                  <Monitor size={16} />
+                                ) : (
+                                  <Command size={16} />
+                                )}
                               </div>
-                              <p>
-                                {m.description ||
-                                  `${m.actions.length} step${m.actions.length === 1 ? "" : "s"}`}
-                              </p>
-                              {m.tags.length > 0 && (
-                                <div className="tags">
-                                  {m.tags.map((t) => (
-                                    <span key={t} className="tag-chip">
-                                      {t}
-                                    </span>
-                                  ))}
+                              <div className="macro-summary">
+                                <div className="macro-title-line">
+                                  <b>{m.name}</b>
                                 </div>
-                              )}
+                                <p>
+                                  {m.description ||
+                                    `${m.actions.length} step${m.actions.length === 1 ? "" : "s"}`}
+                                </p>
+                                {m.tags.length > 0 && (
+                                  <div className="tags">
+                                    {m.tags.map((t) => (
+                                      <span key={t} className="tag-chip">
+                                        {t}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                          <kbd>{m.hotkey || "Unassigned"}</kbd>
-                        </button>
+                            <kbd>{m.hotkey || "Unassigned"}</kbd>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-button macro-row-edit"
+                            title={`Edit ${m.name}`}
+                            aria-label={`Edit ${m.name}`}
+                            onClick={() => {
+                              setConfirmDeleteId(null);
+                              onSelectMacro(m.id);
+                              onEditMacro(m, library.id, false);
+                            }}
+                          >
+                            <Edit3 size={15} />
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
