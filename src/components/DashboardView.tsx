@@ -215,7 +215,7 @@ export function DashboardView({ libraries, synced }: { libraries: LibraryInfo[];
             <Bars rows={summary.devices} unit="runs" empty="No runs yet in this period." />
           </section>
         )}
-        {madeRows.length > 1 && (
+        {madeRows.filter((row) => row.label !== "Not recorded").length > 1 && (
           <section className="card-panel" aria-label="Macros by computer they were made on">
             <h2 className="panel-title">Macros made on</h2>
             <Bars rows={madeRows} unit="macros" empty="No macros yet." />
