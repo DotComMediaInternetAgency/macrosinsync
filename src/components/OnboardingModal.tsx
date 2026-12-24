@@ -70,7 +70,6 @@ export function OnboardingModal({
   return (
     <div
       className="overlay"
-      onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"

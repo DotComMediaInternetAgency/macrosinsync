@@ -20,6 +20,7 @@ import { OnboardingModal } from "./components/OnboardingModal";
 import { SettingsPage, SettingsView } from "./components/SettingsView";
 import { DashboardView, Range, RangeTabs } from "./components/DashboardView";
 import { Sidebar } from "./components/Sidebar";
+import { Modal, useDiscardGuard } from "./components/Modal";
 import { CommunityView, TeamDialog } from "./components/Community";
 import { useSharing } from "./components/Sharing";
 import { applyTheme } from "./themes";
@@ -173,6 +174,11 @@ export default function App() {
       // Ignore storage failures in restricted contexts.
     }
   }, []);
+
+  const newLibrary = useDiscardGuard(Boolean(newLibraryName.trim()), () => {
+    setNewLibraryName("");
+    setShowNewLibrary(false);
+  });
 
   const notify = useCallback((text: string, isError = false) => {
     setToast({ text, isError });
@@ -664,16 +670,9 @@ export default function App() {
       />
 
       {showNewLibrary && (
-        <div
-          className="overlay"
-          onClick={() => setShowNewLibrary(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="new-lib-title"
-        >
+        <Modal title="Create a library" onClose={newLibrary.requestClose}>
           <form
-            className="dialog dialog-sm"
-            onClick={(e) => e.stopPropagation()}
+            className="dialog-form"
             onSubmit={(e) => {
               e.preventDefault();
               if (!newLibraryName.trim()) return;
@@ -686,19 +685,6 @@ export default function App() {
               setShowNewLibrary(false);
             }}
           >
-            <div className="dialog-head">
-              <div>
-                <h2 id="new-lib-title">Create a library</h2>
-              </div>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Close dialog"
-                onClick={() => setShowNewLibrary(false)}
-              >
-                <X size={17} />
-              </button>
-            </div>
             <label className="field">
               <span>Library name</span>
               <input
@@ -712,7 +698,7 @@ export default function App() {
               <button
                 type="button"
                 className="secondary"
-                onClick={() => setShowNewLibrary(false)}
+                onClick={newLibrary.requestClose}
               >
                 <X size={14} aria-hidden="true" />
                 Cancel
@@ -727,8 +713,9 @@ export default function App() {
               </button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
+      {newLibrary.prompt}
 
       {toast && (
         <div

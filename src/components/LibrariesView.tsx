@@ -13,7 +13,7 @@ import {
 import { useState } from "react";
 import { ImportPreview, LibraryInfo, SyncConflict, formatRelativeTime } from "../types";
 import { ImportReview } from "./ImportReview";
-import { ConfirmDelete, Modal } from "./Modal";
+import { ConfirmDelete, Modal, useDiscardGuard } from "./Modal";
 
 interface LibrariesViewProps {
   libraries: LibraryInfo[];
@@ -44,6 +44,11 @@ export function LibrariesView({
 }: LibrariesViewProps) {
   const [renaming, setRenaming] = useState<{ id: string; name: string; file: string } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const original = libraries.find((lib) => lib.id === renaming?.id);
+  const rename = useDiscardGuard(
+    Boolean(renaming && original) && (renaming?.name !== original?.name || renaming?.file !== original?.id),
+    () => setRenaming(null),
+  );
   const deleting = libraries.find((lib) => lib.id === deletingId);
 
   const saveName = () => {
@@ -63,7 +68,7 @@ export function LibrariesView({
       )}
 
       {renaming && (
-        <Modal title="Rename library" onClose={() => setRenaming(null)}>
+        <Modal title="Rename library" onClose={rename.requestClose}>
           <form
             className="dialog-form"
             onSubmit={(e) => {
@@ -89,7 +94,7 @@ export function LibrariesView({
               />
             </label>
             <div className="alert-actions dialog-actions">
-              <button type="button" className="secondary" onClick={() => setRenaming(null)}>
+              <button type="button" className="secondary" onClick={rename.requestClose}>
                 <X size={14} aria-hidden="true" />
                 Cancel
               </button>
@@ -105,6 +110,8 @@ export function LibrariesView({
           </form>
         </Modal>
       )}
+
+      {rename.prompt}
 
       {deleting && (
         <ConfirmDelete

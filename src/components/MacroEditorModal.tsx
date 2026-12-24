@@ -25,7 +25,7 @@ import {
   useState,
 } from "react";
 import { Action, LibraryInfo, LocalMacros, MacroDef, showKeys, WindowActionKind, withLocal } from "../types";
-import { ConfirmDelete } from "./Modal";
+import { ConfirmDelete, useDiscardGuard } from "./Modal";
 
 interface MacroEditorModalProps {
   open: boolean;
@@ -104,37 +104,53 @@ export function MacroEditorModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // What the form held when opened, to tell whether anything was changed.
+  const [opened, setOpened] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    setLibraryId(initialLibraryId || libraries[0]?.id || "personal");
-    setName(initialMacro?.name ?? "");
-    setDescription(initialMacro?.description ?? "");
-    setHotkey(initialMacro?.hotkey ?? "");
+    const start = {
+      libraryId: initialLibraryId || libraries[0]?.id || "personal",
+      name: initialMacro?.name ?? "",
+      description: initialMacro?.description ?? "",
+      hotkey: initialMacro?.hotkey ?? "",
+      tagsText: initialMacro?.tags.join(", ") ?? "",
+      actions: initialMacro?.actions.length
+        ? initialMacro.actions.map((a) => ({ ...a }))
+        : [{ kind: "type_text", text: "" } as Action],
+    };
+    setLibraryId(start.libraryId);
+    setName(start.name);
+    setDescription(start.description);
+    setHotkey(start.hotkey);
     const own = initialMacro ? (local[initialMacro.id]?.hotkey ?? null) : null;
     setOwnHotkey(own);
     setOnlyHere(Boolean(initialMacro) && (synced || own !== null));
-    setTagsText(initialMacro?.tags.join(", ") ?? "");
-    setActions(
-      initialMacro?.actions.length
-        ? initialMacro.actions.map((a) => ({ ...a }))
-        : [{ kind: "type_text", text: "" }],
-    );
+    setTagsText(start.tagsText);
+    setActions(start.actions);
+    setOpened(JSON.stringify({ ...start, ownHotkey: own }));
     setRecording(false);
     setError(null);
     setConfirmingDelete(false);
-  }, [open, initialLibraryId, initialMacro, libraries]);
+    // Not on `libraries`: a sync in the background must not reset the form.
+  }, [open, initialLibraryId, initialMacro]);
+
+  // The same order of keys as `start` above, so that equal forms compare equal.
+  const dirty =
+    open &&
+    JSON.stringify({ libraryId, name, description, hotkey, tagsText, actions, ownHotkey }) !== opened;
+  const { requestClose, prompt } = useDiscardGuard(dirty, onClose);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !recording) {
-        onClose();
+        requestClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, recording, onClose]);
+  }, [open, recording, requestClose]);
 
   const scoped = Boolean(initialMacro) && (synced || ownHotkey !== null);
   const shown = onlyHere ? (ownHotkey ?? hotkey) : hotkey;
@@ -214,11 +230,11 @@ export function MacroEditorModal({
   return (
     <div
       className="overlay"
-      onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="macro-editor-title"
     >
+      {prompt}
       <form
         className="dialog"
         onClick={(e) => e.stopPropagation()}
@@ -234,7 +250,7 @@ export function MacroEditorModal({
             type="button"
             className="icon-button"
             aria-label="Close dialog"
-            onClick={onClose}
+            onClick={requestClose}
           >
             <X size={17} />
           </button>
@@ -584,7 +600,7 @@ export function MacroEditorModal({
             )}
           </div>
           <div className="alert-actions">
-            <button type="button" className="secondary" onClick={onClose}>
+            <button type="button" className="secondary" onClick={requestClose}>
               <X size={14} aria-hidden="true" />
               Cancel
             </button>

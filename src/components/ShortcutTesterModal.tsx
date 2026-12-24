@@ -76,7 +76,7 @@ export function ShortcutTesterModal({ libraries, runMacroId, paused, onResume, o
   };
 
   return (
-    <div className="overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="tester-title">
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="tester-title">
       <div className="dialog" onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <div className="dialog-head">
           <div>

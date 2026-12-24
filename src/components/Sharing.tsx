@@ -9,7 +9,7 @@ import {
   LockOpen,
   X,
 } from "lucide-react";
-import { Modal } from "./Modal";
+import { Modal, useDiscardGuard } from "./Modal";
 
 export interface SharingStatus {
   encrypted: boolean;
@@ -59,6 +59,7 @@ export function ActionModal({
   icon,
   disabled,
   danger,
+  dirty = false,
   onSubmit,
   onClose,
   children,
@@ -68,12 +69,15 @@ export function ActionModal({
   icon: ReactNode;
   disabled?: boolean;
   danger?: boolean;
+  /** Something was entered that closing would lose. */
+  dirty?: boolean;
   onSubmit: () => Promise<void>;
   onClose: () => void;
   children: ReactNode;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { requestClose, prompt } = useDiscardGuard(dirty, onClose);
   const run = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -87,7 +91,8 @@ export function ActionModal({
     }
   };
   return (
-    <Modal title={title} onClose={onClose}>
+    <>
+    <Modal title={title} onClose={requestClose}>
       <form className="dialog-form" onSubmit={(event) => void run(event)}>
         {children}
         {error && (
@@ -96,7 +101,7 @@ export function ActionModal({
           </p>
         )}
         <div className="alert-actions" style={{ justifyContent: "flex-end" }}>
-          <button type="button" className="secondary" onClick={onClose}>
+          <button type="button" className="secondary" onClick={requestClose}>
             <X size={14} aria-hidden="true" />
             Cancel
           </button>
@@ -107,6 +112,8 @@ export function ActionModal({
         </div>
       </form>
     </Modal>
+    {prompt}
+    </>
   );
 }
 
@@ -223,6 +230,7 @@ export function EncryptionCard({ synced }: { synced: boolean }) {
           submit="Use key"
           icon={<KeyRound size={14} aria-hidden="true" />}
           disabled={!code.trim()}
+          dirty={Boolean(code.trim())}
           onClose={close}
           onSubmit={async () => {
             await invoke("enter_stats_key", { code });

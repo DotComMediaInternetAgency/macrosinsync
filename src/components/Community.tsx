@@ -163,7 +163,12 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
   const team = status.team;
 
   useEffect(() => {
-    if (dialog === "create" || dialog === "join") setName(status.default_name);
+    if (dialog === "create" || dialog === "join") {
+      setName(status.default_name);
+      setTeamName("");
+      setShareNames(false);
+      setCode("");
+    }
     if (!team) return;
     if (dialog === "share") {
       setName(team.name);
@@ -198,6 +203,9 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
   const person = members.find((m) => m.key === selected);
   const label = (m: { name: string; you: boolean }) => (m.you ? `${m.name} (you)` : m.name);
   const canRemove = (m: { you: boolean }) => Boolean(team?.creator) && !m.you;
+
+  const newDetails = Boolean(teamName || code || shareNames) || name !== status.default_name;
+  const myChanges = Boolean(team) && (name !== team?.name || shareNames !== team?.share_names);
 
   const myDetails = (
     <>
@@ -457,6 +465,7 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
           submit="Create team"
           icon={<Users size={14} aria-hidden="true" />}
           disabled={!teamName.trim() || !name.trim()}
+          dirty={newDetails}
           onClose={close}
           onSubmit={async () => {
             const created = await invoke<string>("create_team", { teamName, name, shareNames });
@@ -477,6 +486,7 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
           submit="Join team"
           icon={<LogIn size={14} aria-hidden="true" />}
           disabled={!name.trim() || !code.trim()}
+          dirty={newDetails}
           onClose={close}
           onSubmit={async () => {
             // False when the folder picker was cancelled.
@@ -493,6 +503,7 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
           submit="Save"
           icon={<Check size={14} aria-hidden="true" />}
           disabled={!name.trim()}
+          dirty={myChanges}
           onClose={close}
           onSubmit={async () => {
             await invoke("update_team", { name, shareNames });
@@ -508,6 +519,7 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
           submit="Save"
           icon={<Check size={14} aria-hidden="true" />}
           disabled={!teamName.trim()}
+          dirty={teamName !== team?.team_name}
           onClose={close}
           onSubmit={async () => {
             await invoke("rename_team", { teamName });
@@ -526,6 +538,7 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
           submit="Use code"
           icon={<KeyRound size={14} aria-hidden="true" />}
           disabled={!code.trim()}
+          dirty={Boolean(code.trim())}
           onClose={close}
           onSubmit={async () => {
             await invoke("enter_team_code", { code });
