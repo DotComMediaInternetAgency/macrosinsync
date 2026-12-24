@@ -815,6 +815,34 @@ fn create_library(
 }
 
 #[tauri::command]
+fn rename_library(
+    library_id: String,
+    name: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Snapshot, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("Library name cannot be empty.".into());
+    }
+    // A sync copy goes away once its conflict is resolved.
+    if library_id.ends_with("-incoming") {
+        return Err("Resolve the conflict before renaming this library.".into());
+    }
+    let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
+    let library = libs
+        .iter_mut()
+        .find(|l| l.id == library_id)
+        .ok_or("Library not found.")?;
+    library.name = trimmed.to_string();
+    library.updated_at_ms = Some(now_millis());
+    write_state_library(&state, library)?;
+    drop(libs);
+    after_change(&app);
+    Ok(snapshot(&state))
+}
+
+#[tauri::command]
 fn delete_library(
     library_id: String,
     app: AppHandle,
@@ -899,6 +927,10 @@ fn save_macro(
 
     if !normalized_hotkey.is_empty() && normalized_hotkey != previous_hotkey {
         register_hotkey_safe(&app, &normalized_hotkey)?;
+    }
+
+    if macro_id.is_some() && !libs.iter().any(|l| l.id == library_id) {
+        return Err("Target library not found.".into());
     }
 
     let device = state.driver.device_name();
@@ -2129,6 +2161,7 @@ pub fn run() {
             request_permission,
             create_library,
             delete_library,
+            rename_library,
             save_macro,
             create_macro,
             delete_macro,

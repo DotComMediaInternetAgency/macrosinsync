@@ -2092,3 +2092,19 @@ body:has(.tray-panel) {
 .macro-row-actions:focus-within {
   opacity: 1;
 }
+
+.rename-library {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.rename-library input {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+/* The name field needs the whole row. */
+.lib-card-top:has(.rename-library) .pill {
+  display: none;
+}

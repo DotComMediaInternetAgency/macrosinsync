@@ -445,6 +445,9 @@ export default function App() {
               onCreateLibrary={(name) =>
                 void runCommand("create_library", { name }, `Created library '${name}'`)
               }
+              onRenameLibrary={(libraryId, name) =>
+                void runCommand("rename_library", { libraryId, name }, "Library renamed")
+              }
               onDeleteLibrary={(libraryId) =>
                 void runCommand("delete_library", { libraryId }, "Library removed")
               }

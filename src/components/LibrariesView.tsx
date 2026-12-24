@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, FolderPlus, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Edit3, FolderPlus, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { LibraryInfo, SyncConflict, formatRelativeTime } from "../types";
 
@@ -7,6 +7,7 @@ interface LibrariesViewProps {
   conflicts: SyncConflict[];
   onCreateLibrary: (name: string) => void;
   onDeleteLibrary: (libraryId: string) => void;
+  onRenameLibrary: (libraryId: string, name: string) => void;
   onExportLibrary: (libraryId: string) => void;
   onResolveConflict: (
     localId: string,
@@ -20,11 +21,20 @@ export function LibrariesView({
   conflicts,
   onCreateLibrary,
   onDeleteLibrary,
+  onRenameLibrary,
   onExportLibrary,
   onResolveConflict,
 }: LibrariesViewProps) {
   const [newName, setNewName] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+
+  const saveName = () => {
+    const name = renaming?.name.trim();
+    if (!renaming || !name) return;
+    onRenameLibrary(renaming.id, name);
+    setRenaming(null);
+  };
 
   return (
     <>
@@ -94,7 +104,33 @@ export function LibrariesView({
               className={`lib-card ${isConflict ? "conflict" : ""}`}
             >
               <div className="lib-card-top">
-                <h3>{lib.name}</h3>
+                {renaming?.id === lib.id ? (
+                  <form
+                    className="rename-library"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      saveName();
+                    }}
+                  >
+                    <input
+                      autoFocus
+                      aria-label={`New name for ${lib.name}`}
+                      value={renaming.name}
+                      onChange={(e) => setRenaming({ id: lib.id, name: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setRenaming(null);
+                      }}
+                    />
+                    <button type="submit" className="primary" disabled={!renaming.name.trim()}>
+                      Save
+                    </button>
+                    <button type="button" className="secondary" onClick={() => setRenaming(null)}>
+                      Cancel
+                    </button>
+                  </form>
+                ) : (
+                  <h3>{lib.name}</h3>
+                )}
                 {isConflict ? (
                   <span className="pill warning">Conflict</span>
                 ) : isImported ? (
@@ -112,6 +148,17 @@ export function LibrariesView({
                   {formatRelativeTime(lib.updated_at_ms)}
                 </span>
                 <div style={{ display: "flex", gap: 6 }}>
+                  {!isConflict && (
+                    <button
+                      type="button"
+                      className="icon-button"
+                      title="Rename library"
+                      aria-label={`Rename ${lib.name}`}
+                      onClick={() => setRenaming({ id: lib.id, name: lib.name })}
+                    >
+                      <Edit3 size={14} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="icon-button"
