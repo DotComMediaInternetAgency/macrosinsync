@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { HelpCircle, Plus, X } from "lucide-react";
+import { HelpCircle, Keyboard, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { CommunityView } from "./components/CommunityView";
 import { LibrariesView } from "./components/LibrariesView";
@@ -381,6 +381,11 @@ export default function App() {
             </div>
 
             <div className="heading-actions">
+              {tab === "My Macros" && (
+                <button type="button" className="secondary" onClick={() => setShowTester(true)}>
+                  <Keyboard size={15} /> Test
+                </button>
+              )}
               <button
                 type="button"
                 className="primary"
@@ -406,7 +411,6 @@ export default function App() {
           {tab === "My Macros" && (
             <MacroWorkspace
               libraries={snapshot.libraries}
-              onTestShortcuts={() => setShowTester(true)}
               shortcutsPaused={snapshot.shortcuts_paused}
               onResumeShortcuts={() =>
                 void runCommand("set_shortcuts_paused", { paused: false }, "Shortcuts resumed")

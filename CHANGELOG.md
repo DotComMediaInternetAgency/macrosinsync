@@ -13,7 +13,7 @@
 - Settings split into General, Appearance, Sync, Permissions and Updates pages.
 - Macros are edited in a pop-up opened by clicking a row; Run, Edit, Export and Delete appear on hover. The details column is gone.
 - Libraries can be renamed; a macro is moved with the Library menu in its editor.
-- A Test button on My Macros to press or click shortcuts and see what answers, and a notice with a Resume button when shortcuts are paused.
+- A Test button beside New macro on My Macros to press or click shortcuts and see what answers, and a notice with a Resume button when shortcuts are paused.
 - A panel from the menu bar or notification area with macro statistics, search and run.
 - Pause shortcuts, and tray items for it, launch at login and updates.
 - Signed updates from GitHub releases with **Check for updates** and **Install automatically**.

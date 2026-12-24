@@ -3,7 +3,6 @@ import {
   Command,
   Edit3,
   FolderPlus,
-  Keyboard,
   Monitor,
   Play,
   Plus,
@@ -23,7 +22,6 @@ import {
 interface MacroWorkspaceProps {
   libraries: LibraryInfo[];
   onNewMacro: () => void;
-  onTestShortcuts: () => void;
   shortcutsPaused: boolean;
   onResumeShortcuts: () => void;
   onEditMacro: (macro: MacroDef, libraryId: string) => void;
@@ -45,7 +43,6 @@ interface MacroWorkspaceProps {
 export function MacroWorkspace({
   libraries,
   onNewMacro,
-  onTestShortcuts,
   shortcutsPaused,
   onResumeShortcuts,
   onEditMacro,
@@ -208,9 +205,6 @@ export function MacroWorkspace({
             <div className="section-title">
               <h2>All macros</h2>
               <span className="count-badge">{filtered.length}</span>
-              <button type="button" className="secondary" onClick={onTestShortcuts}>
-                <Keyboard size={14} /> Test
-              </button>
             </div>
 
             <div className="filter-pills" role="group" aria-label="Filter by tag">
