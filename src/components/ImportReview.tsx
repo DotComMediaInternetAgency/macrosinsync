@@ -1,5 +1,5 @@
 import { AlertTriangle, ShieldCheck, Download, X } from "lucide-react";
-import { ImportPreview, actionDetail, actionTitle } from "../types";
+import { ImportPreview, actionDetail, actionTitle, showKeys } from "../types";
 
 interface Props {
   preview: ImportPreview;
@@ -85,7 +85,7 @@ export function ImportReview({ preview, onConfirm, onDiscard }: Props) {
                       <b>{m.name}</b>
                       {collision ? (
                         <span className="pill warning">
-                          Collision: {collision.hotkey} bound to "{collision.existing_macro_name}"
+                          Collision: {showKeys(collision.hotkey)} bound to "{collision.existing_macro_name}"
                         </span>
                       ) : m.hotkey ? (
                         <span className="pill mint">No shortcut conflict</span>
@@ -102,7 +102,7 @@ export function ImportReview({ preview, onConfirm, onDiscard }: Props) {
                         .join(" → ")}
                     </p>
                   </div>
-                  <kbd>{m.hotkey || "Unassigned"}</kbd>
+                  <kbd>{showKeys(m.hotkey) || "Unassigned"}</kbd>
                 </div>
               );
             })}

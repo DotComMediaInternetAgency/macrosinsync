@@ -13,6 +13,9 @@ import {
   X,
   Check,
   Eraser,
+  Monitor,
+  MonitorSmartphone,
+  Undo2,
 } from "lucide-react";
 import {
   type FormEvent,
@@ -21,7 +24,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { Action, LibraryInfo, MacroDef, WindowActionKind } from "../types";
+import { Action, LibraryInfo, LocalMacros, MacroDef, showKeys, WindowActionKind, withLocal } from "../types";
 import { ConfirmDelete } from "./Modal";
 
 interface MacroEditorModalProps {
@@ -29,6 +32,8 @@ interface MacroEditorModalProps {
   libraries: LibraryInfo[];
   initialLibraryId: string;
   initialMacro: MacroDef | null;
+  local: LocalMacros;
+  synced: boolean;
   onClose: () => void;
   onDelete: (macroId: string) => void;
   onExport: (macroId: string) => void;
@@ -38,6 +43,7 @@ interface MacroEditorModalProps {
     name: string;
     description: string;
     hotkey: string;
+    localHotkey: string | null;
     tags: string[];
     actions: Action[];
   }) => Promise<void>;
@@ -60,6 +66,11 @@ function keyEventToChord(e: ReactKeyboardEvent): string | null {
   else if (keyName === "ArrowLeft") keyName = "Left";
   else if (keyName === "ArrowRight") keyName = "Right";
   else if (keyName.length === 1) keyName = keyName.toUpperCase();
+  // The numpad is its own set of keys, and Alt or Shift can change what a key writes.
+  if (e.code.startsWith("Numpad")) keyName = e.code;
+  else if (/^(Key|Digit)/.test(e.code) && !/^[A-Z0-9]$/.test(keyName)) {
+    keyName = e.code.replace(/^(Key|Digit)/, "");
+  }
 
   if (parts.length === 0 && !/^F\d{1,2}$/i.test(keyName)) {
     return null;
@@ -73,6 +84,8 @@ export function MacroEditorModal({
   libraries,
   initialLibraryId,
   initialMacro,
+  local,
+  synced,
   onClose,
   onDelete,
   onExport,
@@ -82,6 +95,9 @@ export function MacroEditorModal({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [hotkey, setHotkey] = useState("");
+  // This computer's own shortcut; null follows the shared one.
+  const [ownHotkey, setOwnHotkey] = useState<string | null>(null);
+  const [onlyHere, setOnlyHere] = useState(false);
   const [tagsText, setTagsText] = useState("");
   const [actions, setActions] = useState<Action[]>([]);
   const [recording, setRecording] = useState(false);
@@ -95,6 +111,9 @@ export function MacroEditorModal({
     setName(initialMacro?.name ?? "");
     setDescription(initialMacro?.description ?? "");
     setHotkey(initialMacro?.hotkey ?? "");
+    const own = initialMacro ? (local[initialMacro.id]?.hotkey ?? null) : null;
+    setOwnHotkey(own);
+    setOnlyHere(Boolean(initialMacro) && (synced || own !== null));
     setTagsText(initialMacro?.tags.join(", ") ?? "");
     setActions(
       initialMacro?.actions.length
@@ -117,17 +136,24 @@ export function MacroEditorModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, recording, onClose]);
 
+  const scoped = Boolean(initialMacro) && (synced || ownHotkey !== null);
+  const shown = onlyHere ? (ownHotkey ?? hotkey) : hotkey;
+  const record = (keys: string) => {
+    if (onlyHere) setOwnHotkey(keys === hotkey ? null : keys);
+    else setHotkey(keys);
+  };
+
   const duplicateMacro = useMemo(() => {
-    const clean = hotkey.trim().toLowerCase();
+    const clean = shown.trim().toLowerCase();
     if (!clean) return null;
-    for (const lib of libraries) {
+    for (const lib of onlyHere ? withLocal(libraries, local) : libraries) {
       for (const m of lib.macros) {
         if (initialMacro && m.id === initialMacro.id) continue;
         if (m.hotkey.trim().toLowerCase() === clean) return m;
       }
     }
     return null;
-  }, [hotkey, libraries, initialMacro]);
+  }, [shown, onlyHere, libraries, local, initialMacro]);
 
   if (!open) return null;
 
@@ -157,7 +183,7 @@ export function MacroEditorModal({
     }
     if (duplicateMacro) {
       setError(
-        `Shortcut '${hotkey}' is already bound to "${duplicateMacro.name}".`,
+        `Shortcut '${showKeys(shown)}' is already bound to "${duplicateMacro.name}".`,
       );
       return;
     }
@@ -170,6 +196,7 @@ export function MacroEditorModal({
         name: name.trim(),
         description: description.trim(),
         hotkey: hotkey.trim(),
+        localHotkey: ownHotkey,
         tags: tagsText
           .split(",")
           .map((t) => t.trim())
@@ -271,13 +298,13 @@ export function MacroEditorModal({
               return;
             }
             if (e.key === "Backspace" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-              setHotkey("");
+              record("");
               setRecording(false);
               return;
             }
             const chord = keyEventToChord(e);
             if (chord) {
-              setHotkey(chord);
+              record(chord);
               setRecording(false);
             }
           }}
@@ -303,12 +330,12 @@ export function MacroEditorModal({
                 <Keyboard size={14} />
                 <span>{recording ? "Listening..." : "Record shortcut"}</span>
               </button>
-              <kbd>{hotkey || "Unassigned"}</kbd>
-              {hotkey && (
+              <kbd>{showKeys(shown) || "Unassigned"}</kbd>
+              {shown && (
                 <button
                   type="button"
                   className="chip-btn"
-                  onClick={() => setHotkey("")}
+                  onClick={() => record("")}
                 >
                   <Eraser size={14} aria-hidden="true" />
                   Clear
@@ -323,6 +350,34 @@ export function MacroEditorModal({
               </span>
             )}
           </div>
+
+          {scoped && (
+            <div className="recorder-scope">
+              <div className="segmented" role="group" aria-label="Who the shortcut is for">
+                <button type="button" aria-pressed={onlyHere} onClick={() => setOnlyHere(true)}>
+                  <Monitor size={14} aria-hidden="true" />
+                  This computer
+                </button>
+                <button type="button" aria-pressed={!onlyHere} onClick={() => setOnlyHere(false)}>
+                  <MonitorSmartphone size={14} aria-hidden="true" />
+                  Everyone
+                </button>
+              </div>
+              {ownHotkey !== null && (
+                <>
+                  <span>
+                    {onlyHere
+                      ? `Everyone else: ${showKeys(hotkey) || "none"}`
+                      : `This computer uses ${showKeys(ownHotkey) || "none"}`}
+                  </span>
+                  <button type="button" className="chip-btn" onClick={() => setOwnHotkey(null)}>
+                    <Undo2 size={14} aria-hidden="true" />
+                    Use shared shortcut
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <div>

@@ -48,4 +48,5 @@ Build, package, install, launch, release, and runtime actions are externally man
 - Text and key actions wait for Control, Shift, Alt/Option and Windows/Command to be up (3 s limit), and only one macro runs at a time.
 - The window starts hidden. `setup` shows it unless this is a login launch with Accessibility granted; the macOS Dock icon follows the window.
 - The watcher re-registers shortcuts after sleep and unlock, and reports lost Accessibility permission.
+- Register and dispatch shortcuts only through `local::bindings`. A change that concerns only this computer must not rewrite a library.
 - Never call `sync_folder` or `refresh_hotkeys` while holding the libraries lock.

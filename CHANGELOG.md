@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Added
+
+- A shortcut can be changed for this computer only, while the macro stays in sync.
+- Numpad keys can be used in shortcuts, separate from the number row.
+
+### Changed
+
+- The on/off switch now applies to this computer only.
+
+### Fixed
+
+- Keys whose character changes with Alt or Shift are recorded by their key.
+
 ## [0.1.0] - 2026-12-24
 
 First public release, for Macs with Apple silicon.

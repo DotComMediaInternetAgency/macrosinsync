@@ -25,6 +25,7 @@ flowchart LR
 | `src-tauri/src/platform/` | Native `PlatformDriver` adapters (`macos.rs` and `windows.rs`) for OS permissions, key/text injection, monitor enumeration, and window control. |
 | Storage | App data `libraries/` + `backups/` + `sync-folder.json`, plus optional user-selected cloud-client folder. Provider clients handle remote transfer and credentials. |
 | `src-tauri/src/stats.rs` | Per-device usage counts. |
+| `src-tauri/src/local.rs` | This computer's own shortcuts and switches, and which macro each shortcut runs here. |
 | `src-tauri/src/sync.rs` | Three-way reconciliation with the sync folder. |
 | `src-tauri/src/notify.rs`, `update.rs` | Native notifications; signed updates from GitHub releases. |
 | Community service (future) | Search, publishing, accounts, moderation, version metadata, and abuse reporting. Not yet built and never allowed to trigger local execution remotely. |

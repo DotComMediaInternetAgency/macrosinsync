@@ -46,4 +46,8 @@ A macro may carry `created_by` and `updated_by`, the name of the computer that m
 
 ## Switched-off macros
 
-`"disabled": true` on a macro keeps it in the library but releases its shortcut and hides it from the menu bar panel. The field is left out while a macro is on. A switched-off macro still reserves its shortcut.
+The switch in the app is per computer and is not stored in the library (see [Sync](SYNC.md#per-computer-shortcuts-and-switches)). A file may still carry `"disabled": true`, as written by 0.1.0; it applies until a computer switches the macro on for itself.
+
+## Shortcuts
+
+`hotkey` is the shared shortcut, such as `Ctrl+Alt+F`. Numpad keys are written `Numpad1`, `NumpadAdd` and so on, and are different from the number row. On Windows they work only with Num Lock on.

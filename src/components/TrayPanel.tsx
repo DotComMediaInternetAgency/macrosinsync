@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AppWindow, BarChart3, Keyboard, Monitor, MonitorSmartphone, Power, Settings2 } from "lucide-react";
-import { MacroDef, Snapshot, StatsReport } from "../types";
+import { MacroDef, showKeys, Snapshot, StatsReport, withLocal } from "../types";
 import { applyTheme } from "../themes";
 import { summarize } from "./DashboardView";
 
@@ -57,7 +57,7 @@ export function TrayPanel() {
   }, [load]);
 
   const macros: MacroDef[] = useMemo(
-    () => (snapshot?.libraries ?? []).filter((l) => !l.id.endsWith("-incoming")).flatMap((l) => l.macros).filter((m) => !m.disabled),
+    () => withLocal(snapshot?.libraries ?? [], snapshot?.local ?? {}).filter((l) => !l.id.endsWith("-incoming")).flatMap((l) => l.macros).filter((m) => !m.disabled),
     [snapshot],
   );
 
@@ -77,7 +77,7 @@ export function TrayPanel() {
 
   const matches = query.trim()
     ? macros.filter((m) =>
-        [m.name, m.hotkey, ...m.tags].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
+        [m.name, m.hotkey, showKeys(m.hotkey), ...m.tags].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
       )
     : macros;
 
@@ -138,7 +138,7 @@ export function TrayPanel() {
           <li key={m.id}>
             <button type="button" onClick={() => run(m.id)} title={`Run ${m.name}`}>
               <span>{m.name}</span>
-              {m.hotkey && <kbd>{m.hotkey}</kbd>}
+              {m.hotkey && <kbd>{showKeys(m.hotkey)}</kbd>}
             </button>
           </li>
         ))}

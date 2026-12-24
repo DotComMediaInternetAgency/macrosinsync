@@ -24,8 +24,7 @@ import {
   LoadIssue,
   MacroDef,
   PermissionsStatus,
-  actionTitle,
-} from "../types";
+  actionTitle, showKeys } from "../types";
 import { ConfirmDelete } from "./Modal";
 
 interface MacroWorkspaceProps {
@@ -110,7 +109,7 @@ export function MacroWorkspace({
         return false;
       }
       if (!q) return true;
-      return `${macro.name} ${macro.description} ${macro.hotkey} ${macro.tags.join(" ")} ${library.name}`
+      return `${macro.name} ${macro.description} ${macro.hotkey} ${showKeys(macro.hotkey)} ${macro.tags.join(" ")} ${library.name}`
         .toLowerCase()
         .includes(q);
     });
@@ -193,8 +192,9 @@ export function MacroWorkspace({
             <AlertTriangle size={18} color="var(--warning)" />
             <div>
               <strong>
-                {loadIssues.length} library file issue
-                {loadIssues.length === 1 ? "" : "s"} (original files preserved)
+                {loadIssues.every((issue) => issue.location === "shortcut")
+                  ? `${loadIssues.length} shortcut${loadIssues.length === 1 ? "" : "s"} not active`
+                  : `${loadIssues.length} issue${loadIssues.length === 1 ? "" : "s"} (original files preserved)`}
               </strong>
               <p>
                 {loadIssues[0].file_name}: {loadIssues[0].error}
@@ -341,7 +341,10 @@ export function MacroWorkspace({
                                 )}
                               </div>
                             </div>
-                            <kbd>{m.hotkey || "Unassigned"}</kbd>
+                            <span className="macro-keys">
+                              <kbd>{showKeys(m.hotkey) || "Unassigned"}</kbd>
+                              {m.own_hotkey && <small>This computer</small>}
+                            </span>
                           </button>
                           <div className="macro-row-actions">
                             <button
@@ -399,7 +402,7 @@ export function MacroWorkspace({
                             role="switch"
                             aria-checked={!m.disabled}
                             aria-label={`${m.name} on`}
-                            title={m.disabled ? "Off: its shortcut does nothing" : "On"}
+                            title={m.disabled ? "Off on this computer: its shortcut does nothing" : "On for this computer"}
                             className="switch"
                             onClick={() => onSetMacroEnabled(m.id, !!m.disabled)}
                           />

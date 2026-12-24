@@ -10,7 +10,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LibrariesView } from "./components/LibrariesView";
 import { MacroEditorModal } from "./components/MacroEditorModal";
 import { MacroWorkspace } from "./components/MacroWorkspace";
@@ -29,6 +29,7 @@ import {
   MacroRunEvent,
   NavTab,
   Snapshot,
+  withLocal,
 } from "./types";
 
 const isTauri = () =>
@@ -71,6 +72,7 @@ const demoLibraries: LibraryInfo[] = [
 
 const initialSnapshot: Snapshot = {
   libraries: demoLibraries,
+  local: {},
   providers: [],
   selected_provider: null,
   sync_path: null,
@@ -276,6 +278,7 @@ export default function App() {
     name: string;
     description: string;
     hotkey: string;
+    localHotkey: string | null;
     tags: string[];
     actions: Action[];
   }) {
@@ -288,6 +291,7 @@ export default function App() {
       name: payload.name,
       description: payload.description,
       hotkey: payload.hotkey,
+      localHotkey: payload.localHotkey,
       tags: payload.tags,
       actions: payload.actions,
     });
@@ -318,6 +322,10 @@ export default function App() {
   }
 
   const headerMeta = TAB_HEADERS[tab];
+  const here = useMemo(
+    () => withLocal(snapshot.libraries, snapshot.local),
+    [snapshot.libraries, snapshot.local],
+  );
   const statusTone =
     snapshot.permissions.host_os === "macos" && !snapshot.permissions.accessibility
       ? "error"
@@ -445,7 +453,7 @@ export default function App() {
 
           {tab === "My Macros" && (
             <MacroWorkspace
-              libraries={snapshot.libraries}
+              libraries={here}
               shortcutsPaused={snapshot.shortcuts_paused}
               onResumeShortcuts={() =>
                 void runCommand("set_shortcuts_paused", { paused: false }, "Shortcuts resumed")
@@ -458,7 +466,15 @@ export default function App() {
                 })
               }
               onEditMacro={(macro, libraryId) =>
-                setEditorState({ open: true, libraryId, macro })
+                // The editor works on the synced macro, with this computer's choices beside it.
+                setEditorState({
+                  open: true,
+                  libraryId,
+                  macro:
+                    snapshot.libraries
+                      .flatMap((library) => library.macros)
+                      .find((m) => m.id === macro.id) ?? macro,
+                })
               }
               onDeleteMacro={(macroId) =>
                 void runCommand("delete_macro", { macroId }, "Macro deleted")
@@ -578,7 +594,7 @@ export default function App() {
 
       {tester && (
         <ShortcutTesterModal
-          libraries={snapshot.libraries}
+          libraries={here}
           paused={snapshot.shortcuts_paused}
           onResume={() =>
             void runCommand("set_shortcuts_paused", { paused: false }, "Shortcuts resumed")
@@ -593,6 +609,8 @@ export default function App() {
         libraries={snapshot.libraries}
         initialLibraryId={editorState.libraryId}
         initialMacro={editorState.macro}
+        local={snapshot.local}
+        synced={Boolean(snapshot.sync_path)}
         onDelete={(macroId) => void runCommand("delete_macro", { macroId }, "Macro deleted")}
           onExport={(macroId) => void runCommand("export_macro", { macroId }, "Macro exported")}
           onClose={() => setEditorState((s) => ({ ...s, open: false }))}

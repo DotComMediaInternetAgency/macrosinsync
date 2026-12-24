@@ -19,6 +19,38 @@ export interface MacroDef {
   disabled?: boolean;
   created_by?: string;
   updated_by?: string;
+  /** Set by `withLocal`: the shortcut was chosen on this computer. */
+  own_hotkey?: boolean;
+}
+
+/** What this computer does differently from the synced library. */
+export interface LocalMacro {
+  /** Empty means no shortcut here. */
+  hotkey?: string;
+  disabled?: boolean;
+}
+
+export type LocalMacros = Record<string, LocalMacro>;
+
+/** The libraries as they behave on this computer. */
+export function withLocal(libraries: LibraryInfo[], local: LocalMacros): LibraryInfo[] {
+  return libraries.map((library) => ({
+    ...library,
+    macros: library.macros.map((macro) => {
+      const own = local[macro.id];
+      if (!own) return macro;
+      return {
+        ...macro,
+        hotkey: own.hotkey ?? macro.hotkey,
+        disabled: own.disabled ?? macro.disabled,
+        own_hotkey: own.hotkey !== undefined,
+      };
+    }),
+  }));
+}
+
+export function showKeys(hotkey: string): string {
+  return hotkey.replace(/Numpad/g, "Num ");
 }
 
 export interface UsageCount {
@@ -93,6 +125,7 @@ export interface PermissionsStatus {
 
 export interface Snapshot {
   libraries: LibraryInfo[];
+  local: LocalMacros;
   providers: Provider[];
   selected_provider: string | null;
   sync_path: string | null;

@@ -17,6 +17,10 @@ Local libraries live in the application data `libraries/` directory as readable 
 
 - Add per-library revision vectors / content hashes to distinguish concurrent edits from fast-forward updates across offline devices.
 
+## Per-computer shortcuts and switches
+
+The library holds the shared shortcut. A computer's own shortcut or on/off choice is kept in `macro-overrides.json` in app data, keyed by macro id, and is never written to the sync folder, so changing it cannot cause a conflict or affect anyone else. Renaming a library or moving a macro keeps it. It is not backed up by sync: a new computer starts with the shared settings. If a shared shortcut arrives that matches one chosen here, the one chosen here runs and the app reports the other as not active. Imported and **Keep both** copies get new ids where theirs are taken.
+
 ## Usage statistics
 
 Each computer keeps its counts in `stats.json` in app data and publishes them to `stats/<device id>.json` in the sync folder. A computer writes only its own file, so there are no conflicts; the Dashboard adds the files together. A file holds the computer's name, macro ids and names, per hour the runs, failures and characters typed, for 400 days, and all-time totals per macro. It never holds macro text. Disconnecting the folder leaves the files there.

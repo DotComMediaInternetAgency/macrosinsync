@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { X, Check, Eraser, Play } from "lucide-react";
-import { LibraryInfo, MacroDef, MacroRunEvent } from "../types";
+import { LibraryInfo, MacroDef, MacroRunEvent, showKeys } from "../types";
 
 interface Props {
   libraries: LibraryInfo[];
@@ -70,9 +70,9 @@ export function ShortcutTesterModal({ libraries, runMacroId, paused, onResume, o
     const modifiers = [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.metaKey && "Cmd"].filter(Boolean);
     if (!modifiers.length || ["Control", "Alt", "Meta", "Shift"].includes(event.key)) return;
     event.preventDefault();
-    const key = event.code.replace(/^(Key|Digit|Numpad)/, "");
+    const key = event.code.replace(/^(Key|Digit)/, "");
     const combo = [...modifiers, event.shiftKey && "Shift", key].filter(Boolean).join("+");
-    add(false, `${combo} reached this window: no active macro shortcut uses it.`);
+    add(false, `${showKeys(combo)} reached this window: no active macro shortcut uses it.`);
   };
 
   return (
@@ -105,7 +105,7 @@ export function ShortcutTesterModal({ libraries, runMacroId, paused, onResume, o
         <div className="tester-keys">
           {macros.map((m) => (
             <button key={m.id} type="button" className="secondary" onClick={() => run(m)}>
-              <kbd>{m.disabled ? "Off" : m.hotkey || "No shortcut"}</kbd> {m.name}
+              <kbd>{m.disabled ? "Off" : showKeys(m.hotkey) || "No shortcut"}</kbd> {m.name}
             </button>
           ))}
         </div>

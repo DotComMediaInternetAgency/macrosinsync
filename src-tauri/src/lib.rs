@@ -1,3 +1,4 @@
+mod local;
 mod model;
 mod notify;
 mod panel;
@@ -48,6 +49,8 @@ struct Provider {
 #[derive(Serialize)]
 struct Snapshot {
     libraries: Vec<Library>,
+    /// This computer's own shortcuts and switches, by macro id.
+    local: local::Overrides,
     providers: Vec<Provider>,
     selected_provider: Option<String>,
     sync_path: Option<String>,
@@ -126,6 +129,31 @@ struct AppState {
     preferences: Mutex<Preferences>,
     stats: Mutex<stats::DeviceStats>,
     shortcut_issues: Mutex<Vec<LoadIssue>>,
+    overrides: Mutex<local::Overrides>,
+    overrides_issue: Option<LoadIssue>,
+}
+
+/// The libraries as they behave on this computer.
+fn effective(state: &AppState, libraries: &[Library]) -> Vec<Library> {
+    state
+        .overrides
+        .lock()
+        .map_or_else(|_| libraries.to_vec(), |o| local::effective(libraries, &o))
+}
+
+/// Changes this computer's choices and saves them.
+fn update_overrides(
+    state: &AppState,
+    change: impl FnOnce(&mut local::Overrides),
+) -> Result<(), String> {
+    let mut slot = state.overrides.lock().map_err(|e| e.to_string())?;
+    let mut next = slot.clone();
+    change(&mut next);
+    if next != *slot {
+        local::save(&state.root, &next)?;
+        *slot = next;
+    }
+    Ok(())
 }
 
 fn preferences_path(root: &Path) -> PathBuf {
@@ -178,6 +206,26 @@ fn send_notification(app: &AppHandle, title: &str, body: &str) {
 
 fn slug(prefix: &str) -> String {
     format!("{prefix}-{}", now_millis())
+}
+
+/// Shortcuts and switches follow a macro's id, so a copy needs ids of its own.
+fn give_own_ids(library: &mut Library, others: &[Library]) {
+    let stamp = now_millis();
+    for (index, m) in library.macros.iter_mut().enumerate() {
+        let used = others
+            .iter()
+            .any(|l| l.macros.iter().any(|other| other.id == m.id));
+        if used {
+            m.id = format!("macro-{stamp}-{index}");
+        }
+    }
+}
+
+fn effective_macro(state: &AppState, m: &MacroDef) -> MacroDef {
+    state
+        .overrides
+        .lock()
+        .map_or_else(|_| m.clone(), |o| local::applied(m, &o))
 }
 
 fn detect_providers(driver: &dyn PlatformDriver) -> Vec<Provider> {
@@ -539,49 +587,38 @@ fn register_hotkey_safe(app: &AppHandle, hotkey: &str) -> Result<(), String> {
         .map_err(|e| format!("Could not register shortcut '{clean}': {e}"))
 }
 
-fn unregister_hotkey_safe(app: &AppHandle, hotkey: &str) {
-    let clean = normalize_hotkey(hotkey);
-    if !clean.is_empty() {
-        let _ = app.global_shortcut().unregister(clean.as_str());
-    }
-}
-
-/// Registers every macro shortcut from scratch: after a sync, after sleep or
-/// unlock, and when shortcuts are paused or resumed. Sync copies get none.
+/// Registers every macro shortcut from scratch: after a change or a sync, after
+/// sleep or unlock, and when shortcuts are paused or resumed.
 fn refresh_hotkeys(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let bindings: Vec<(String, String)> = state
-        .libraries
-        .lock()
-        .map(|libraries| {
-            libraries
-                .iter()
-                .filter(|l| !l.id.ends_with("-incoming"))
-                .flat_map(|l| {
-                    l.macros
-                        .iter()
-                        .filter(|m| !m.disabled && !m.hotkey.is_empty())
-                        .map(|m| (format!("{}.json", l.id), m.hotkey.clone()))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let Ok(found) = state.libraries.lock().and_then(|libraries| {
+        Ok(state
+            .overrides
+            .lock()
+            .map(|overrides| local::bindings(&libraries, &overrides))
+            .unwrap_or_else(|poisoned| local::bindings(&libraries, &poisoned.into_inner())))
+    }) else {
+        return;
+    };
 
     if let Err(error) = app.global_shortcut().unregister_all() {
         eprintln!("MacrosInSync: could not release shortcuts: {error}");
     }
-    let issues: Vec<LoadIssue> = bindings
+    let issue = |library_id: String, error: String| LoadIssue {
+        file_name: format!("{library_id}.json"),
+        location: "shortcut".into(),
+        error,
+    };
+    let mut issues: Vec<LoadIssue> = found
+        .clashes
         .into_iter()
-        .filter_map(|(file_name, hotkey)| {
-            register_hotkey_safe(app, &hotkey)
-                .err()
-                .map(|error| LoadIssue {
-                    file_name,
-                    location: "shortcut".into(),
-                    error,
-                })
-        })
+        .map(|(library_id, error)| issue(library_id, error))
         .collect();
+    issues.extend(found.bound.into_iter().filter_map(|(library_id, m)| {
+        register_hotkey_safe(app, &m.hotkey)
+            .err()
+            .map(|error| issue(library_id, error))
+    }));
     if let Ok(mut slot) = state.shortcut_issues.lock() {
         *slot = issues;
     };
@@ -603,6 +640,7 @@ fn snapshot(state: &AppState) -> Snapshot {
     if let Ok(issues) = state.shortcut_issues.lock() {
         load_issues.extend(issues.iter().cloned());
     }
+    load_issues.extend(state.overrides_issue.iter().cloned());
     let preferences = preferences(state);
     let providers = detect_providers(state.driver.as_ref().as_ref());
     let selected_provider = selected_provider_id(&providers, &sync_path);
@@ -632,7 +670,7 @@ fn snapshot(state: &AppState) -> Snapshot {
         )
     } else if !load_issues.is_empty() {
         format!(
-            "{} file load issue{} reported",
+            "{} issue{} to check",
             load_issues.len(),
             if load_issues.len() == 1 { "" } else { "s" }
         )
@@ -644,6 +682,11 @@ fn snapshot(state: &AppState) -> Snapshot {
 
     Snapshot {
         libraries,
+        local: state
+            .overrides
+            .lock()
+            .map(|o| o.clone())
+            .unwrap_or_default(),
         providers,
         selected_provider,
         sync_path: sync_path.map(|p| p.to_string_lossy().into_owned()),
@@ -912,9 +955,17 @@ fn delete_library(
         write_state_library(&state, &empty)?;
         libs.push(empty);
     }
-    for m in &removed.macros {
-        unregister_hotkey_safe(&app, &m.hotkey);
-    }
+    update_overrides(&state, |o| {
+        for m in &removed.macros {
+            // A sync copy shares its ids with the library that stays.
+            if !libs
+                .iter()
+                .any(|l| l.macros.iter().any(|kept| kept.id == m.id))
+            {
+                o.remove(&m.id);
+            }
+        }
+    })?;
     drop(libs);
     // Deleting a sync copy means keeping the local library.
     if let Some(local_id) = removed.id.strip_suffix("-incoming") {
@@ -924,6 +975,7 @@ fn delete_library(
     }
     remove_state_library(&state, &removed.id)?;
     after_change(&app);
+    refresh_hotkeys(&app);
     Ok(snapshot(&state))
 }
 
@@ -935,6 +987,7 @@ fn save_macro(
     name: String,
     description: String,
     hotkey: String,
+    local_hotkey: Option<String>,
     tags: Vec<String>,
     actions: Vec<Action>,
     app: AppHandle,
@@ -968,34 +1021,64 @@ fn save_macro(
     validate_macro(&candidate)?;
 
     let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
-    if let Some(conflict) = find_hotkey_conflict(&libs, &normalized_hotkey, macro_id.as_deref()) {
-        return Err(format!(
-            "Shortcut '{normalized_hotkey}' is already assigned to '{}'.",
-            conflict.name
-        ));
-    }
-
-    let previous_hotkey = macro_id
-        .as_deref()
-        .and_then(|id| {
-            libs.iter()
-                .flat_map(|l| l.macros.iter())
-                .find(|m| m.id == id)
-                .map(|m| m.hotkey.clone())
-        })
+    let found = macro_id.as_deref().and_then(|id| {
+        libs.iter()
+            .flat_map(|l| l.macros.iter().map(move |m| (l.id.clone(), m)))
+            .find(|(_, m)| m.id == id)
+            .map(|(library, m)| (library, m.clone()))
+    });
+    let previous_hotkey = found.as_ref().map_or("", |(_, m)| m.hotkey.as_str());
+    let previous_here = found
+        .as_ref()
+        .map(|(_, m)| effective_macro(&state, m))
         .unwrap_or_default();
-
-    let off = libs
-        .iter()
-        .flat_map(|l| l.macros.iter())
-        .any(|m| Some(m.id.as_str()) == macro_id.as_deref() && m.disabled);
-    candidate.disabled = off;
-    if !off && !normalized_hotkey.is_empty() && normalized_hotkey != previous_hotkey {
-        register_hotkey_safe(&app, &normalized_hotkey)?;
+    let own_hotkey = local_hotkey.map(|h| normalize_hotkey(&h));
+    let here = own_hotkey.clone().unwrap_or(normalized_hotkey.clone());
+    let taken = |libraries: &[Library], hotkey: &str| {
+        find_hotkey_conflict(libraries, hotkey, macro_id.as_deref()).map(|other| {
+            format!(
+                "Shortcut '{hotkey}' is already assigned to '{}'.",
+                other.name
+            )
+        })
+    };
+    if here != previous_here.hotkey {
+        if let Some(error) = taken(&effective(&state, &libs), &here) {
+            return Err(error);
+        }
     }
+    if normalized_hotkey != previous_hotkey {
+        if let Some(error) = taken(&libs, &normalized_hotkey) {
+            return Err(error);
+        }
+    }
+    candidate.disabled = found.as_ref().is_some_and(|(_, m)| m.disabled);
 
     if macro_id.is_some() && !libs.iter().any(|l| l.id == library_id) {
         return Err("Target library not found.".into());
+    }
+
+    // A change that only concerns this computer must not touch the library.
+    if let Some((library, previous)) = &found {
+        let mut unchanged = candidate.clone();
+        unchanged.created_by = previous.created_by.clone();
+        unchanged.updated_by = previous.updated_by.clone();
+        if library == &library_id && &unchanged == previous {
+            if here != previous_here.hotkey && !previous_here.disabled {
+                register_hotkey_safe(&app, &here)?;
+            }
+            update_overrides(&state, |o| {
+                local::set_hotkey(o, &new_id, &normalized_hotkey, own_hotkey)
+            })?;
+            drop(libs);
+            refresh_hotkeys(&app);
+            let _ = app.emit("macros-updated", ());
+            return Ok(snapshot(&state));
+        }
+    }
+    // Refused by the system: say so before anything is saved.
+    if here != previous_here.hotkey && !previous_here.disabled {
+        register_hotkey_safe(&app, &here)?;
     }
 
     let device = state.driver.device_name();
@@ -1031,9 +1114,6 @@ fn save_macro(
             }
         }
         if !found {
-            if !normalized_hotkey.is_empty() && normalized_hotkey != previous_hotkey {
-                unregister_hotkey_safe(&app, &normalized_hotkey);
-            }
             return Err("Macro not found.".into());
         }
         if let Some(src_idx) = source_lib_idx {
@@ -1065,15 +1145,15 @@ fn save_macro(
         target_lib.updated_at_ms = Some(now_millis());
     }
 
-    if !previous_hotkey.is_empty() && previous_hotkey != normalized_hotkey {
-        unregister_hotkey_safe(&app, &previous_hotkey);
-    }
-
     for lib in libs.iter() {
         write_state_library(&state, lib)?;
     }
+    update_overrides(&state, |o| {
+        local::set_hotkey(o, &new_id, &normalized_hotkey, own_hotkey)
+    })?;
     drop(libs);
     after_change(&app);
+    refresh_hotkeys(&app);
     Ok(snapshot(&state))
 }
 
@@ -1096,6 +1176,7 @@ fn create_macro(
         name,
         String::new(),
         String::new(),
+        None,
         vec![],
         vec![],
         app,
@@ -1103,7 +1184,7 @@ fn create_macro(
     )
 }
 
-/// Switches a macro's shortcut and panel entry on or off.
+/// Switches a macro's shortcut and panel entry on or off, on this computer only.
 #[tauri::command]
 fn set_macro_enabled(
     macro_id: String,
@@ -1111,19 +1192,16 @@ fn set_macro_enabled(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Snapshot, String> {
-    let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
-    let library = libs
-        .iter_mut()
-        .find(|l| l.macros.iter().any(|m| m.id == macro_id))
+    let libs = state.libraries.lock().map_err(|e| e.to_string())?;
+    let shared = libs
+        .iter()
+        .flat_map(|l| l.macros.iter())
+        .find(|m| m.id == macro_id)
         .ok_or("Macro not found.")?;
-    for m in library.macros.iter_mut().filter(|m| m.id == macro_id) {
-        m.disabled = !enabled;
-    }
-    library.updated_at_ms = Some(now_millis());
-    write_state_library(&state, library)?;
+    update_overrides(&state, |o| local::set_enabled(o, shared, enabled))?;
     drop(libs);
-    after_change(&app);
     refresh_hotkeys(&app);
+    let _ = app.emit("macros-updated", ());
     Ok(snapshot(&state))
 }
 
@@ -1167,16 +1245,6 @@ fn delete_macro(
     state: State<'_, AppState>,
 ) -> Result<Snapshot, String> {
     let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
-    let old_hotkeys = libs
-        .iter()
-        .flat_map(|library| library.macros.iter())
-        .filter(|macro_def| macro_def.id == macro_id)
-        .map(|macro_def| macro_def.hotkey.clone())
-        .filter(|hotkey| !hotkey.is_empty())
-        .collect::<Vec<_>>();
-    for hotkey in old_hotkeys {
-        unregister_hotkey_safe(&app, &hotkey);
-    }
     for l in libs.iter_mut() {
         let before = l.macros.len();
         l.macros.retain(|m| m.id != macro_id);
@@ -1185,8 +1253,12 @@ fn delete_macro(
         }
         write_state_library(&state, l)?;
     }
+    update_overrides(&state, |o| {
+        o.remove(&macro_id);
+    })?;
     drop(libs);
     after_change(&app);
+    refresh_hotkeys(&app);
     Ok(snapshot(&state))
 }
 
@@ -1213,53 +1285,6 @@ fn append_text_action(
     updated.updated_by = Some(state.driver.device_name());
     validate_macro(&updated)?;
     *m = updated;
-    lib.updated_at_ms = Some(now_millis());
-    write_state_library(&state, lib)?;
-    drop(libs);
-    after_change(&app);
-    Ok(snapshot(&state))
-}
-
-#[tauri::command]
-fn set_macro_hotkey(
-    macro_id: String,
-    hotkey: String,
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<Snapshot, String> {
-    let hotkey = normalize_hotkey(&hotkey);
-    let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
-    if let Some(conflict) = find_hotkey_conflict(&libs, &hotkey, Some(&macro_id)) {
-        return Err(format!(
-            "Shortcut '{hotkey}' is already bound to '{}'.",
-            conflict.name
-        ));
-    }
-    let previous = libs
-        .iter()
-        .flat_map(|library| library.macros.iter())
-        .find(|macro_def| macro_def.id == macro_id)
-        .map(|macro_def| macro_def.hotkey.clone())
-        .ok_or("Macro not found")?;
-
-    if !hotkey.is_empty() && hotkey != previous {
-        register_hotkey_safe(&app, &hotkey)?;
-    }
-    if !previous.is_empty() && hotkey != previous {
-        unregister_hotkey_safe(&app, &previous);
-    }
-
-    let lib = libs
-        .iter_mut()
-        .find(|l| l.macros.iter().any(|m| m.id == macro_id))
-        .ok_or("Macro not found")?;
-    let m = lib
-        .macros
-        .iter_mut()
-        .find(|m| m.id == macro_id)
-        .ok_or("Macro not found")?;
-    m.updated_by = Some(state.driver.device_name());
-    m.hotkey = hotkey;
     lib.updated_at_ms = Some(now_millis());
     write_state_library(&state, lib)?;
     drop(libs);
@@ -1552,19 +1577,11 @@ fn resolve_sync_conflict(
             remove_state_library(&state, &incoming_id)?;
         }
         "promote_sync_copy" => {
-            for m in &local_clone.macros {
-                unregister_hotkey_safe(&app, &m.hotkey);
-            }
             let mut promoted = incoming_clone;
             promoted.id = local_clone.id.clone();
             promoted.name = local_clone.name.clone();
             promoted.source = "local".into();
             promoted.updated_at_ms = Some(now_millis());
-            for m in &mut promoted.macros {
-                if !m.hotkey.is_empty() && register_hotkey_safe(&app, &m.hotkey).is_err() {
-                    m.hotkey.clear();
-                }
-            }
             libs[local_idx] = promoted.clone();
             libs.remove(incoming_idx);
             drop(libs);
@@ -1577,13 +1594,14 @@ fn resolve_sync_conflict(
             kept.source = "local".into();
             kept.updated_at_ms = Some(now_millis());
             // Strip colliding hotkeys from the preserved copy.
-            let existing_snapshot = libs.clone();
+            libs.remove(incoming_idx);
+            give_own_ids(&mut kept, &libs);
+            let existing_snapshot = effective(&state, &libs);
             for m in &mut kept.macros {
                 if find_hotkey_conflict(&existing_snapshot, &m.hotkey, None).is_some() {
                     m.hotkey.clear();
                 }
             }
-            libs.remove(incoming_idx);
             libs.push(kept.clone());
             drop(libs);
             write_state_library(&state, &kept)?;
@@ -1668,7 +1686,7 @@ async fn inspect_import_file(
         }));
     }
     let bytes = fs::read(&path).map_err(|e| format!("Could not read file: {e}"))?;
-    let existing = state.libraries.lock().map_err(|e| e.to_string())?.clone();
+    let existing = effective(&state, &state.libraries.lock().map_err(|e| e.to_string())?);
     Ok(Some(inspect_raw_library_json(
         &bytes, file_name, file_path, &existing,
     )))
@@ -1704,11 +1722,13 @@ fn confirm_import_library(
     lib.updated_at_ms = Some(now_millis());
 
     let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
+    give_own_ids(&mut lib, &libs);
+    let here = effective(&state, &libs);
     for m in &mut lib.macros {
         if m.hotkey.is_empty() {
             continue;
         }
-        let collides = find_hotkey_conflict(&libs, &m.hotkey, None).is_some();
+        let collides = find_hotkey_conflict(&here, &m.hotkey, None).is_some();
         if collides {
             if strip_conflicting_hotkeys {
                 m.hotkey.clear();
@@ -2023,9 +2043,11 @@ pub fn run() {
                     thread::spawn(move || {
                         let state = app_handle.state::<AppState>();
                         let matched = state.libraries.lock().ok().and_then(|libs| {
-                            libs.iter()
-                                .filter(|l| !l.id.ends_with("-incoming"))
-                                .flat_map(|l| l.macros.iter())
+                            let overrides = state.overrides.lock().ok()?;
+                            local::bindings(&libs, &overrides)
+                                .bound
+                                .into_iter()
+                                .map(|(_, m)| m)
                                 .find(|m| {
                                     m.hotkey
                                         .parse::<Shortcut>()
@@ -2034,7 +2056,6 @@ pub fn run() {
                                         || normalize_hotkey(&m.hotkey)
                                             .eq_ignore_ascii_case(&pressed)
                                 })
-                                .cloned()
                         });
                         if let Some(macro_def) = matched {
                             let res = execute_macro_def(state.driver.as_ref().as_ref(), &macro_def);
@@ -2047,7 +2068,8 @@ pub fn run() {
                                     // The saved form ("Ctrl+1"), not the system's key codes.
                                     message: format!(
                                         "Ran '{}' via {}",
-                                        macro_def.name, macro_def.hotkey
+                                        macro_def.name,
+                                        macro_def.hotkey.replace("Numpad", "Num ")
                                     ),
                                 },
                                 Err(err) => MacroRunEvent {
@@ -2111,6 +2133,12 @@ pub fn run() {
                 .unwrap_or_default();
 
             let device_stats = stats::load(&root, &driver_name);
+            let (overrides, overrides_error) = local::load(&root);
+            let overrides_issue = overrides_error.map(|error| LoadIssue {
+                file_name: "macro-overrides.json".into(),
+                location: "local".into(),
+                error,
+            });
             app.manage(AppState {
                 libraries: Mutex::new(libraries),
                 load_issues: Mutex::new(load_issues),
@@ -2122,6 +2150,8 @@ pub fn run() {
                 preferences: Mutex::new(saved.clone()),
                 stats: Mutex::new(device_stats),
                 shortcut_issues: Mutex::new(Vec::new()),
+                overrides: Mutex::new(overrides),
+                overrides_issue,
             });
             after_change(app.handle());
             refresh_hotkeys(app.handle());
@@ -2298,7 +2328,6 @@ pub fn run() {
             duplicate_macro,
             set_macro_enabled,
             append_text_action,
-            set_macro_hotkey,
             run_macro,
             get_stats,
             panel_run,
