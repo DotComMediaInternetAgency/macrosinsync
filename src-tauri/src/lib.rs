@@ -1918,7 +1918,11 @@ pub fn run() {
                                     macro_id: macro_def.id.clone(),
                                     name: macro_def.name.clone(),
                                     ok: true,
-                                    message: format!("Ran '{}' via {}", macro_def.name, pressed),
+                                    // The saved form ("Ctrl+1"), not the system's key codes.
+                                    message: format!(
+                                        "Ran '{}' via {}",
+                                        macro_def.name, macro_def.hotkey
+                                    ),
                                 },
                                 Err(err) => MacroRunEvent {
                                     macro_id: macro_def.id.clone(),
