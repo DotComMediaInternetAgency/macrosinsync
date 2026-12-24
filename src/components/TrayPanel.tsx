@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { AppWindow, BarChart3, Keyboard, Power, Settings2 } from "lucide-react";
+import { AppWindow, BarChart3, Keyboard, Monitor, MonitorSmartphone, Power, Settings2 } from "lucide-react";
 import { MacroDef, Snapshot, StatsReport } from "../types";
 import { applyTheme } from "../themes";
 import { summarize } from "./DashboardView";
@@ -108,9 +108,11 @@ export function TrayPanel() {
 
       <div className="segmented" role="group" aria-label="Which computers">
         <button type="button" aria-pressed={everywhere} onClick={() => setEverywhere(true)}>
+          <MonitorSmartphone size={14} aria-hidden="true" />
           All computers
         </button>
         <button type="button" aria-pressed={!everywhere} onClick={() => setEverywhere(false)}>
+          <Monitor size={14} aria-hidden="true" />
           This computer
         </button>
       </div>

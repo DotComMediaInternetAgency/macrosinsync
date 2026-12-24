@@ -15,6 +15,7 @@
 - Libraries can be renamed; a macro is moved with the Library menu in its editor.
 - A Test button beside New macro on My Macros to press or click shortcuts and see what answers, and a notice with a Resume button when shortcuts are paused.
 - Each page keeps its actions in the header, small titles above headings are gone, and Settings tabs have icons.
+- Icons on the dashboard figures, range tabs, computer switch, tag filters and action buttons in the editor.
 - A panel from the menu bar or notification area with macro statistics, search and run.
 - Pause shortcuts, and tray items for it, launch at login and updates.
 - Signed updates from GitHub releases with **Check for updates** and **Install automatically**.

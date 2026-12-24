@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { AlertTriangle, Calendar, CalendarDays, CalendarRange, Clock, Type, Zap } from "lucide-react";
 import { LibraryInfo, StatsReport } from "../types";
 
 const RANGES = [7, 30, 90] as const;
+const RANGE_ICONS = { 7: CalendarDays, 30: CalendarRange, 90: Calendar };
 /** About 40 words a minute, for the "time saved" estimate. */
 const CHARS_PER_MINUTE = 200;
 
@@ -116,23 +118,34 @@ export function DashboardView({ libraries, synced }: { libraries: LibraryInfo[];
   return (
     <div className="stats">
       <div className="segmented" role="group" aria-label="Time range">
-        {RANGES.map((range) => (
+        {RANGES.map((range) => {
+          const Icon = RANGE_ICONS[range];
+          return (
           <button key={range} type="button" aria-pressed={days === range} onClick={() => setDays(range)}>
+            <Icon size={14} aria-hidden="true" />
             {range} days
           </button>
-        ))}
+          );
+        })}
       </div>
 
       <div className="stat-tiles">
-        {[
-          ["Macro runs", summary.runs.toLocaleString()],
-          ["Characters typed", summary.chars.toLocaleString()],
-          ["Time saved (estimate)", minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`],
-          ["Failed runs", summary.failures.toLocaleString()],
-        ].map(([label, value]) => (
+        {(
+          [
+            ["Macro runs", summary.runs.toLocaleString(), Zap],
+            ["Characters typed", summary.chars.toLocaleString(), Type],
+            ["Time saved (estimate)", minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`, Clock],
+            ["Failed runs", summary.failures.toLocaleString(), AlertTriangle],
+          ] as const
+        ).map(([label, value, Icon]) => (
           <div className="card-panel stat-tile" key={label}>
-            <span>{label}</span>
-            <strong>{value}</strong>
+            <span className="stat-icon" aria-hidden="true">
+              <Icon size={18} />
+            </span>
+            <div>
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </div>
           </div>
         ))}
       </div>

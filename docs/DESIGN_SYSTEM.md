@@ -45,4 +45,4 @@ Running from the panel first hands the keyboard back to the app that was in use 
 
 ## Page headings
 
-Headings have no eyebrow text above them. Actions for a page sit in its header: `Test`, `New library` and `New macro` on My Macros; `New library` on Libraries; `Import a library file` on Community; `Sync now`, `Recheck OS status` and `Check now` on their Settings pages. `New macro` is not shown elsewhere. Navigation and Settings tabs carry an icon.
+Headings have no eyebrow text above them. Actions for a page sit in its header: `Test`, `New library` and `New macro` on My Macros; `New library` on Libraries; `Import a library file` on Community; `Sync now`, `Recheck OS status` and `Check now` on their Settings pages. `New macro` is not shown elsewhere. Navigation, Settings tabs, segmented switches and filter chips carry an icon, and each dashboard figure has an icon box.

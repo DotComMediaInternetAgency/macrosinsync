@@ -2135,3 +2135,29 @@ body:has(.tray-panel) {
 .tester-log li.warn {
   color: var(--warning);
 }
+
+/* Icons inside tabs and chips */
+.segmented button,
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.stat-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.stat-tile .stat-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--control-radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-inset);
+  color: var(--eyebrow);
+}

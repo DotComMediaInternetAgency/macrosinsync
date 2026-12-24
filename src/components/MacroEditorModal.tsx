@@ -1,11 +1,14 @@
 import {
   AlertTriangle,
+  AppWindow,
   ArrowDown,
   ArrowUp,
+  Clock,
   Keyboard,
   Plus,
   ShieldCheck,
   Trash2,
+  Type,
   X,
 } from "lucide-react";
 import {
@@ -324,7 +327,7 @@ export function MacroEditorModal({
                   setActions((prev) => [...prev, { kind: "type_text", text: "" }])
                 }
               >
-                + Type text
+                <Type size={13} /> Type text
               </button>
               <button
                 type="button"
@@ -333,7 +336,7 @@ export function MacroEditorModal({
                   setActions((prev) => [...prev, { kind: "key_press", key: "Return" }])
                 }
               >
-                + Press key
+                <Keyboard size={13} /> Press key
               </button>
               <button
                 type="button"
@@ -342,7 +345,7 @@ export function MacroEditorModal({
                   setActions((prev) => [...prev, { kind: "delay", milliseconds: 150 }])
                 }
               >
-                + Wait
+                <Clock size={13} /> Wait
               </button>
               <button
                 type="button"
@@ -354,7 +357,7 @@ export function MacroEditorModal({
                   ])
                 }
               >
-                + Window control
+                <AppWindow size={13} /> Window control
               </button>
             </div>
           </div>

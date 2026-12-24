@@ -2,10 +2,12 @@ import {
   AlertTriangle,
   Command,
   Edit3,
+  Layers,
   Monitor,
   Play,
   Plus,
   Search,
+  Tag,
   ShieldAlert,
   Trash2,
   Upload,
@@ -212,6 +214,7 @@ export function MacroWorkspace({
                   className={`chip-btn ${activeTag === tag ? "active" : ""}`}
                   onClick={() => setActiveTag(tag)}
                 >
+                  {tag === "All" ? <Layers size={13} /> : <Tag size={13} />}
                   {tag}
                 </button>
               ))}
