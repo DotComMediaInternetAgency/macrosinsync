@@ -95,11 +95,18 @@ pub fn load(root: &Path, device_name: &str) -> DeviceStats {
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default();
-    if stats.device_id.is_empty() {
+    let new = stats.device_id.is_empty();
+    if new {
         stats.device_id = format!("device-{:x}-{:x}", now_millis(), std::process::id());
     }
     stats.device_name = device_name.to_string();
     fill_totals(&mut stats);
+    // The id names this computer's file in the sync folder, so it must last.
+    if new {
+        if let Err(error) = save(root, &stats) {
+            eprintln!("MacrosInSync: could not save statistics: {error}");
+        }
+    }
     stats
 }
 
@@ -117,6 +124,16 @@ pub fn write_atomically(path: &Path, stats: &DeviceStats) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_computer_keeps_its_id_between_launches() {
+        let dir = std::env::temp_dir().join(format!("misy-id-{}", std::process::id()));
+        let root = dir.join("libraries");
+        fs::create_dir_all(&root).unwrap();
+        let first = load(&root, "Mac").device_id;
+        assert_eq!(load(&root, "Mac").device_id, first);
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn counts_runs_failures_and_typed_characters_and_drops_old_hours() {
