@@ -32,6 +32,7 @@ export interface StatsReport {
     device_name: string;
     hours: Record<string, Record<string, UsageCount>>;
     names: Record<string, string>;
+    totals?: Record<string, UsageCount>;
   }[];
 }
 
@@ -101,6 +102,7 @@ export interface Snapshot {
   permissions: PermissionsStatus;
   status: string;
   launch_at_login: "on" | "off" | "needs_approval";
+  unbound_shortcuts: number;
   shortcuts_paused: boolean;
   theme: ThemeId;
   notifications_enabled: boolean;

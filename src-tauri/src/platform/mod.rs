@@ -243,6 +243,16 @@ pub struct PermissionGuideContext {
 }
 
 pub trait PlatformDriver: Send + Sync {
+    /// The app in use now, to hand the keyboard back to later.
+    fn focus_target(&self) -> Option<u64> {
+        None
+    }
+
+    /// Brings `target` to the front; true once it has the keyboard.
+    fn focus(&self, _target: u64) -> bool {
+        false
+    }
+
     /// The computer's name as its owner set it.
     fn device_name(&self) -> String {
         "This computer".into()

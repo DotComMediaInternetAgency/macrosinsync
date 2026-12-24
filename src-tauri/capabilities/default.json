@@ -1,1 +1,1 @@
-{"identifier":"default","description":"Default desktop application permissions","windows":["main"],"permissions":["core:default","core:window:allow-set-theme","dialog:default","global-shortcut:default"]}
+{"identifier":"default","description":"Default desktop application permissions","windows":["main","tray-panel"],"permissions":["core:default","core:window:allow-set-theme","dialog:default","global-shortcut:default"]}

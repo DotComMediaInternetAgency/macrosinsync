@@ -36,3 +36,9 @@ Use semantic buttons, `<label>`/`aria-label` attributes, `role="dialog"` / `role
 ## Brand and asset direction
 
 Three keyboard-first PNG concepts are in [`../brand/concepts/`](../brand/concepts/README.md): Keycap Monogram, Shortcut Grid, and Macro Sequence. Keycap Monogram is selected in the UI, onboarding tour, system tray, and Tauri bundle metadata. It includes dark and light app icon artwork, dark/light symbols for contrasting surfaces, and a monochrome macOS menu-bar template. The shared Tauri bundle config currently selects the dark app icon exports. Follow [Brand and Asset Guidelines](BRAND_GUIDELINES.md) for variant selection and maintenance.
+
+## Tray panel
+
+A left click on the icon opens `tray-panel` (`src/components/TrayPanel.tsx`, `src-tauri/src/panel.rs`): shortcut readiness, 7-day sends with 30-day, all-time and top figures, an all or this computer switch, search, the macro list and app actions. It hides when it loses focus or on Escape. The right click keeps the native menu.
+
+Running from the panel first hands the keyboard back to the app that was in use and types only if that succeeds. On Windows, where the click focuses the taskbar, that app is the topmost ordinary window.

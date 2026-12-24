@@ -31,33 +31,57 @@ pub struct DeviceStats {
     /// Hours since the Unix epoch, so that each reader can group by its own days.
     pub hours: BTreeMap<u64, BTreeMap<String, Count>>,
     pub names: BTreeMap<String, String>,
+    /// All-time counts per macro, which outlive the hourly history.
+    pub totals: BTreeMap<String, Count>,
 }
 
 impl DeviceStats {
     pub fn record(&mut self, m: &MacroDef, ok: bool, at_ms: u64) {
         let hour = at_ms / HOUR_MS;
-        let count = self
-            .hours
-            .entry(hour)
-            .or_default()
-            .entry(m.id.clone())
-            .or_default();
-        if ok {
-            count.runs += 1;
-            count.chars += m
-                .actions
-                .iter()
-                .map(|action| match action {
-                    Action::TypeText { text } => text.chars().count() as u64,
-                    _ => 0,
-                })
-                .sum::<u64>();
-        } else {
-            count.failures += 1;
+        let chars = typed_chars(m);
+        for count in [
+            self.hours
+                .entry(hour)
+                .or_default()
+                .entry(m.id.clone())
+                .or_default(),
+            self.totals.entry(m.id.clone()).or_default(),
+        ] {
+            if ok {
+                count.runs += 1;
+                count.chars += chars;
+            } else {
+                count.failures += 1;
+            }
         }
         self.names.insert(m.id.clone(), m.name.clone());
         self.hours = self.hours.split_off(&hour.saturating_sub(KEPT_HOURS));
         self.updated_at_ms = at_ms;
+    }
+}
+
+fn typed_chars(m: &MacroDef) -> u64 {
+    m.actions
+        .iter()
+        .map(|action| match action {
+            Action::TypeText { text } => text.chars().count() as u64,
+            _ => 0,
+        })
+        .sum()
+}
+
+/// Files written before totals were kept start from their hourly history.
+pub fn fill_totals(stats: &mut DeviceStats) {
+    if !stats.totals.is_empty() {
+        return;
+    }
+    for counts in stats.hours.values() {
+        for (id, count) in counts {
+            let total = stats.totals.entry(id.clone()).or_default();
+            total.runs += count.runs;
+            total.failures += count.failures;
+            total.chars += count.chars;
+        }
     }
 }
 
@@ -75,6 +99,7 @@ pub fn load(root: &Path, device_name: &str) -> DeviceStats {
         stats.device_id = format!("device-{:x}-{:x}", now_millis(), std::process::id());
     }
     stats.device_name = device_name.to_string();
+    fill_totals(&mut stats);
     stats
 }
 
@@ -109,6 +134,8 @@ mod tests {
         stats.record(&m, true, now);
         stats.record(&m, false, now);
         assert_eq!(stats.hours.len(), 1);
+        // The first run has left the hourly history but not the total.
+        assert_eq!(stats.totals["a"].runs, 2);
         assert_eq!(
             stats.hours[&(now / HOUR_MS)]["a"],
             Count {

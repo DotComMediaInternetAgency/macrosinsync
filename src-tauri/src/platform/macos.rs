@@ -417,6 +417,36 @@ fn on_screen_windows() -> Vec<(String, Option<WindowFrame>)> {
 }
 
 impl PlatformDriver for MacOsDriver {
+    fn focus_target(&self) -> Option<u64> {
+        frontmost_pid()
+            .filter(|pid| u32::try_from(*pid).is_ok_and(|pid| pid != std::process::id()))
+            .and_then(|pid| u64::try_from(pid).ok())
+    }
+
+    fn focus(&self, target: u64) -> bool {
+        let Ok(pid) = i32::try_from(target) else {
+            return false;
+        };
+        unsafe {
+            let running: Option<Retained<AnyObject>> = msg_send![
+                class!(NSRunningApplication),
+                runningApplicationWithProcessIdentifier: pid
+            ];
+            let Some(running) = running else {
+                return false;
+            };
+            // NSApplicationActivateIgnoringOtherApps
+            let _: bool = msg_send![&*running, activateWithOptions: 2usize];
+        }
+        for _ in 0..40 {
+            if frontmost_pid() == Some(pid) {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+        false
+    }
+
     fn device_name(&self) -> String {
         let name =
             unsafe { SCDynamicStoreCopyComputerName(std::ptr::null(), std::ptr::null_mut()) };

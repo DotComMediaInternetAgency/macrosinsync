@@ -11,6 +11,7 @@
 - A Dashboard with usage charts, combined across computers through the sync folder.
 - Each macro records which computer made and last edited it.
 - Settings split into General, Appearance, Sync, Permissions and Updates pages.
+- A panel from the menu bar or notification area with macro statistics, search and run.
 - Pause shortcuts, and tray items for it, launch at login and updates.
 - Signed updates from GitHub releases with **Check for updates** and **Install automatically**.
 

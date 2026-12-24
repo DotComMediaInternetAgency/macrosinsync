@@ -21,6 +21,19 @@
         "minHeight": 640,
         "center": true,
         "visible": false
+      },
+      {
+        "label": "tray-panel",
+        "title": "MacrosInSync",
+        "url": "index.html?view=panel",
+        "width": 340,
+        "height": 620,
+        "resizable": false,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visibleOnAllWorkspaces": true,
+        "visible": false
       }
     ]
   },

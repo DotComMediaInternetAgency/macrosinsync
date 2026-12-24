@@ -1966,3 +1966,106 @@ kbd,
   border-radius: 0 4px 4px 0;
   background: var(--amber);
 }
+
+/* Panel opened from the menu bar or notification area */
+.tray-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100vh;
+  padding: 16px;
+  background: var(--surface);
+  user-select: none;
+}
+body:has(.tray-panel) {
+  min-width: 0;
+  overflow: hidden;
+}
+.tray-panel header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tray-panel header > div:last-child {
+  text-align: right;
+}
+.tray-panel h1 {
+  margin: 0;
+  font-size: 16px;
+}
+.tray-panel header span {
+  font-size: 13px;
+}
+.tray-panel small {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.tray-panel small.warn {
+  color: var(--warning);
+}
+.meter-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.meter-track {
+  display: block;
+  height: 8px;
+  margin-bottom: 6px;
+  border-radius: 999px;
+  background: var(--surface-high);
+}
+.meter-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mint);
+}
+.tray-panel .segmented {
+  align-self: stretch;
+}
+.tray-panel .segmented button {
+  flex: 1;
+}
+.tray-panel input {
+  width: 100%;
+}
+.panel-macros {
+  flex: 1;
+  min-height: 80px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.panel-macros button,
+.tray-panel nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 5px 8px;
+  font-size: 12px;
+  text-align: left;
+}
+.panel-macros button {
+  justify-content: space-between;
+}
+.panel-macros span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel-macros button:hover,
+.tray-panel nav button:hover {
+  background: var(--surface-high);
+}
+.tray-panel nav {
+  border-top: 1px solid var(--divider);
+  padding-top: 8px;
+}

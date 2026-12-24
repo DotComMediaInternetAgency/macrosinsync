@@ -21,8 +21,10 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     VK_LWIN, VK_MENU, VK_RETURN, VK_RWIN, VK_SHIFT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowRect, IsIconic, IsZoomed, SetWindowPos, ShowWindow,
-    SWP_NOACTIVATE, SWP_NOZORDER, SW_MAXIMIZE, SW_RESTORE,
+    EnumWindows, GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, SetForegroundWindow,
+    SetWindowPos, ShowWindow, GWL_EXSTYLE, SWP_NOACTIVATE, SWP_NOZORDER, SW_MAXIMIZE, SW_RESTORE,
+    WS_EX_TOOLWINDOW,
 };
 
 use crate::platform::{
@@ -138,7 +140,47 @@ impl WindowsDriver {
     }
 }
 
+/// Stops at the first window a user would call an app window. `EnumWindows`
+/// visits them from the top down.
+unsafe extern "system" fn first_app_window(window: HWND, found: LPARAM) -> BOOL {
+    let mut process = 0u32;
+    GetWindowThreadProcessId(window, &mut process);
+    let style = GetWindowLongW(window, GWL_EXSTYLE) as u32;
+    if process == std::process::id()
+        || IsWindowVisible(window) == 0
+        || IsIconic(window) != 0
+        || GetWindowTextLengthW(window) == 0
+        || style & WS_EX_TOOLWINDOW != 0
+    {
+        return 1;
+    }
+    *(found as *mut HWND) = window;
+    0
+}
+
 impl PlatformDriver for WindowsDriver {
+    fn focus_target(&self) -> Option<u64> {
+        // Clicking the tray icon puts the taskbar in front, so take the topmost
+        // ordinary window of another process instead.
+        let mut found: HWND = std::ptr::null_mut();
+        // SAFETY: the callback only writes the handle it was given.
+        unsafe { EnumWindows(Some(first_app_window), &mut found as *mut HWND as LPARAM) };
+        (!found.is_null()).then_some(found as u64)
+    }
+
+    fn focus(&self, target: u64) -> bool {
+        let window = target as usize as HWND;
+        // SAFETY: a stale handle only makes these calls fail.
+        unsafe { SetForegroundWindow(window) };
+        for _ in 0..40 {
+            if unsafe { GetForegroundWindow() } == window {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+        false
+    }
+
     fn device_name(&self) -> String {
         std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows PC".into())
     }

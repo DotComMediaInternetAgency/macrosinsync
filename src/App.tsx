@@ -79,6 +79,7 @@ const initialSnapshot: Snapshot = {
   },
   status: "Loading libraries",
   launch_at_login: "off",
+  unbound_shortcuts: 0,
   shortcuts_paused: false,
   theme: "keycap",
   notifications_enabled: true,

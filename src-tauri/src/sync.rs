@@ -75,6 +75,10 @@ pub fn other_stats(folder: &Path, own_id: &str) -> Vec<DeviceStats> {
         .filter_map(|path| fs::read(path).ok())
         .filter_map(|bytes| serde_json::from_slice::<DeviceStats>(&bytes).ok())
         .filter(|stats| stats.device_id != own_id)
+        .map(|mut stats| {
+            crate::stats::fill_totals(&mut stats);
+            stats
+        })
         .collect()
 }
 

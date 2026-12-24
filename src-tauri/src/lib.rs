@@ -1,5 +1,6 @@
 mod model;
 mod notify;
+mod panel;
 mod platform;
 mod stats;
 mod sync;
@@ -59,6 +60,8 @@ struct Snapshot {
     status: String,
     launch_at_login: LoginItemStatus,
     theme: String,
+    /// Shortcuts that could not be registered.
+    unbound_shortcuts: usize,
     shortcuts_paused: bool,
     notifications_enabled: bool,
     notification_permission: &'static str,
@@ -90,6 +93,8 @@ impl Default for Preferences {
 
 /// Theme ids known to the UI; the first is the default.
 const THEMES: [&str; 5] = ["keycap", "glass", "midnight", "graphite", "daylight"];
+
+const TRAY_ID: &str = "main";
 
 struct TrayItems {
     launch_at_login: CheckMenuItem<Wry>,
@@ -647,6 +652,10 @@ fn snapshot(state: &AppState) -> Snapshot {
         status,
         launch_at_login: state.driver.login_item_status(),
         theme: preferences.theme.clone(),
+        unbound_shortcuts: state
+            .shortcut_issues
+            .lock()
+            .map_or(0, |issues| issues.len()),
         shortcuts_paused: preferences.shortcuts_paused,
         notifications_enabled: preferences.notifications_enabled,
         notification_permission: notify::permission(&state.app),
@@ -1115,7 +1124,80 @@ fn record_run(app: &AppHandle, m: &MacroDef, ok: bool) {
         eprintln!("MacrosInSync: could not save statistics: {error}");
     }
     publish_stats(&state, &stats);
+    update_tooltip(app, &stats);
     let _ = app.emit("stats-updated", ());
+}
+
+/// The Windows notification area shows the tooltip on hover.
+fn update_tooltip(app: &AppHandle, stats: &stats::DeviceStats) {
+    #[cfg(windows)]
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let since = (now_millis() / 3_600_000).saturating_sub(23);
+        let runs: u64 = stats
+            .hours
+            .range(since..)
+            .flat_map(|(_, counts)| counts.values())
+            .map(|count| count.runs)
+            .sum();
+        let _ = tray.set_tooltip(Some(format!("MacrosInSync: {runs} runs in 24 h")));
+    }
+    #[cfg(not(windows))]
+    let _ = (app, stats);
+}
+
+/// Types a macro picked in the panel into the app that was in use before it.
+#[tauri::command]
+async fn panel_run(
+    macro_id: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+    panel_state: State<'_, panel::PanelState>,
+) -> Result<(), String> {
+    let m = state
+        .libraries
+        .lock()
+        .map_err(|e| e.to_string())?
+        .iter()
+        .flat_map(|l| l.macros.iter())
+        .find(|m| m.id == macro_id)
+        .cloned()
+        .ok_or("Macro not found")?;
+    panel::hide(&app);
+    // Never type unless the other app has the keyboard again.
+    let focused = panel_state
+        .target()
+        .is_some_and(|target| state.driver.focus(target));
+    let result = if focused {
+        thread::sleep(Duration::from_millis(150));
+        let result = execute_macro_def(state.driver.as_ref().as_ref(), &m);
+        record_run(&app, &m, result.is_ok());
+        result
+    } else {
+        Err("Could not return to the app you were using.".into())
+    };
+    if let Err(error) = &result {
+        send_notification(&app, &format!("Macro '{}' did not run", m.name), error);
+    }
+    result
+}
+
+#[tauri::command]
+fn panel_navigate(tab: String, app: AppHandle) {
+    panel::hide(&app);
+    restore_window_logged(&app, "main", "panel");
+    if !tab.is_empty() {
+        let _ = app.emit("navigate-tab", tab);
+    }
+}
+
+#[tauri::command]
+fn hide_panel(app: AppHandle) {
+    panel::hide(&app);
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
 }
 
 fn publish_stats(state: &AppState, stats: &stats::DeviceStats) {
@@ -1829,13 +1911,21 @@ pub fn run() {
                 })
                 .build(),
         )
+        .manage(panel::PanelState::default())
         .on_window_event(|window, event| {
+            if window.label() == panel::PANEL_WINDOW {
+                if let WindowEvent::Focused(false) = event {
+                    panel::hide(window.app_handle());
+                }
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 if let Err(error) = window.hide() {
                     eprintln!("MacrosInSync: failed to hide the window: {error}");
                 }
-                show_in_dock(window.app_handle(), false);
+                if window.label() == "main" {
+                    show_in_dock(window.app_handle(), false);
+                }
             }
         })
         .setup(move |app| {
@@ -1874,6 +1964,10 @@ pub fn run() {
             after_change(app.handle());
             refresh_hotkeys(app.handle());
             driver.prevent_app_nap();
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window(panel::PANEL_WINDOW) {
+                panel::prepare(&window);
+            }
 
             // Native system tray / menu bar item so global hotkeys & folder sync stay active.
             let open_item =
@@ -1931,8 +2025,10 @@ pub fn run() {
                 pause_shortcuts: pause_item,
             });
 
-            let tray_builder = TrayIconBuilder::new()
+            let tray_builder = TrayIconBuilder::with_id(TRAY_ID)
                 .menu(&tray_menu)
+                // A left click opens the panel; the menu is on the right click.
+                .show_menu_on_left_click(false)
                 .tooltip("MacrosInSync");
 
             #[cfg(target_os = "macos")]
@@ -2003,10 +2099,13 @@ pub fn run() {
                     if let TrayIconEvent::Click {
                         button: MouseButton::Left,
                         button_state: MouseButtonState::Up,
+                        rect,
                         ..
                     } = event
                     {
-                        restore_window_logged(tray.app_handle(), "main", "tray click");
+                        let app = tray.app_handle();
+                        let target = app.state::<AppState>().driver.focus_target();
+                        panel::toggle(app, rect, target);
                     }
                 })
                 .build(app)?;
@@ -2037,6 +2136,10 @@ pub fn run() {
             set_macro_hotkey,
             run_macro,
             get_stats,
+            panel_run,
+            panel_navigate,
+            hide_panel,
+            quit_app,
             choose_sync_folder,
             select_sync_provider,
             clear_sync_folder,
