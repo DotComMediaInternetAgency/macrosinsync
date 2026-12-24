@@ -4,7 +4,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$processes = Get-Process -Name "macros-in-sync" -ErrorAction SilentlyContinue
+$processes = Get-Process -Name "MacrosInSync" -ErrorAction SilentlyContinue
 if ($processes) {
     $processes | Stop-Process -Force
     foreach ($process in $processes) {
@@ -21,11 +21,11 @@ $installerPath = (Resolve-Path -LiteralPath $Installer).Path
 
 $install = Start-Process -FilePath $installerPath -ArgumentList "/S" -Wait -PassThru
 if ($install.ExitCode -ne 0) {
-    throw "Macros in Sync installer failed with exit code $($install.ExitCode)."
+    throw "MacrosInSync installer failed with exit code $($install.ExitCode)."
 }
 
-$installedExe = Join-Path $env:ProgramFiles "Macros in Sync\macros-in-sync.exe"
+$installedExe = Join-Path $env:ProgramFiles "MacrosInSync\MacrosInSync.exe"
 if (-not (Test-Path -LiteralPath $installedExe)) {
-    throw "Macros in Sync was not found at $installedExe after installation."
+    throw "MacrosInSync was not found at $installedExe after installation."
 }
 Start-Process -FilePath $installedExe

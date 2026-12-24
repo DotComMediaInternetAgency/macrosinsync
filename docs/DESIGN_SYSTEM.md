@@ -2,7 +2,7 @@
 
 ## Product tone
 
-Macros in Sync is designed as a calm, capable automation desk inspired by the tactile keycap artwork in `brand/`: warm matte charcoal surfaces (`#171614`, `#1B1A18`, `#1D1C19`, `#201F1C`), restrained amber primary actions (`#F0AD50`), mint-green live status and step-connector accents (`#71C99A`), tactile `<kbd>` keycap badges, clear labels, and compact controls. Always show what a macro will do before asking the user to run it.
+MacrosInSync is designed as a calm, capable automation desk inspired by the tactile keycap artwork in `brand/`: warm matte charcoal surfaces (`#171614`, `#1B1A18`, `#1D1C19`, `#201F1C`), restrained amber primary actions (`#F0AD50`), mint-green live status and step-connector accents (`#71C99A`), tactile `<kbd>` keycap badges, clear labels, and compact controls. Always show what a macro will do before asking the user to run it.
 
 ## Main desktop layout
 

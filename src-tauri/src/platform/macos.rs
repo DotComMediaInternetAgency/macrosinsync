@@ -21,8 +21,8 @@ use objc2_foundation::{
 use objc2_service_management::{SMAppService, SMAppServiceStatus};
 
 use crate::platform::{
-    wait_until_released, LoginItemStatus, MonitorRect, ParsedKeyChord, PermissionsStatus,
-    PlatformDriver, PlatformError, WindowActionKind,
+    wait_until_released, LoginItemStatus, MonitorRect, ParsedKeyChord, PermissionGuideContext,
+    PermissionsStatus, PlatformDriver, PlatformError, WindowActionKind,
 };
 
 type AXUIElementRef = *const c_void;
@@ -62,6 +62,7 @@ extern "C" {
     fn CGRequestPostEventAccess() -> bool;
     fn CGEventSourceFlagsState(state: i32) -> u64;
     fn CGSessionCopyCurrentDictionary() -> CFDictionaryRef;
+    fn CGWindowListCopyWindowInfo(option: u32, window: u32) -> CFTypeRef;
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
@@ -147,7 +148,7 @@ impl MacOsDriver {
             Ok(())
         } else {
             Err(PlatformError::PermissionDenied(
-                "macOS Accessibility permission is required. Open System Settings -> Privacy & Security -> Accessibility and enable Macros in Sync.".into(),
+                "macOS Accessibility permission is required. Open System Settings -> Privacy & Security -> Accessibility and enable MacrosInSync.".into(),
             ))
         }
     }
@@ -368,14 +369,79 @@ impl MacOsDriver {
     }
 }
 
+/// Owner and top-left corner of each on-screen window. Neither needs Screen
+/// Recording permission.
+fn on_screen_windows() -> Vec<(String, Option<(i32, i32)>)> {
+    const ON_SCREEN_ONLY: u32 = 1;
+    let list = unsafe { CGWindowListCopyWindowInfo(ON_SCREEN_ONLY, 0) };
+    if list.is_null() {
+        return Vec::new();
+    }
+    // CFArray and CFDictionary are toll-free bridged to their Foundation types.
+    let array: &AnyObject = unsafe { &*list.cast::<AnyObject>() };
+    let mut windows = Vec::new();
+    unsafe {
+        let count: usize = msg_send![array, count];
+        for index in 0..count {
+            let info: *const AnyObject = msg_send![array, objectAtIndex: index];
+            let owner: *const NSString =
+                msg_send![info, objectForKey: &*NSString::from_str("kCGWindowOwnerName")];
+            let Some(owner) = owner.as_ref() else {
+                continue;
+            };
+            let bounds: *const AnyObject =
+                msg_send![info, objectForKey: &*NSString::from_str("kCGWindowBounds")];
+            let corner = bounds.as_ref().map(|bounds| {
+                let coordinate = |key: &str| {
+                    let number: *const AnyObject =
+                        msg_send![bounds, objectForKey: &*NSString::from_str(key)];
+                    number.as_ref().map(|number| {
+                        let value: f64 = msg_send![number, doubleValue];
+                        value as i32
+                    })
+                };
+                (coordinate("X"), coordinate("Y"))
+            });
+            let corner = match corner {
+                Some((Some(x), Some(y))) => Some((x, y)),
+                _ => None,
+            };
+            windows.push((owner.to_string(), corner));
+        }
+        CFRelease(list);
+    }
+    windows
+}
+
 impl PlatformDriver for MacOsDriver {
+    fn permission_guide_context(&self) -> PermissionGuideContext {
+        let mut context = PermissionGuideContext {
+            accessibility: unsafe { AXIsProcessTrusted() },
+            ..Default::default()
+        };
+        for (owner, corner) in on_screen_windows() {
+            match owner.as_str() {
+                "SecurityAgent" | "CoreServicesUIAgent" => context.auth_prompt_visible = true,
+                "System Settings" => {
+                    context.system_settings_open = true;
+                    if context.settings_x.is_none() {
+                        context.settings_x = corner.map(|c| c.0);
+                        context.settings_y = corner.map(|c| c.1);
+                    }
+                }
+                _ => {}
+            }
+        }
+        context
+    }
+
     fn permissions_status(&self) -> PermissionsStatus {
         let accessibility = unsafe { AXIsProcessTrusted() };
         let input_monitoring = unsafe { CGPreflightListenEventAccess() };
         let guidance = if accessibility {
             "Accessibility permission granted. Global shortcuts, text injection, and window actions are ready on this Mac."
         } else {
-            "Accessibility permission is required by macOS for simulated keystrokes and window positioning. Click Request / Open Settings, enable Macros in Sync, then click Recheck."
+            "Accessibility permission is required by macOS for simulated keystrokes and window positioning. Open Settings shows a step-by-step guide beside System Settings."
         };
         PermissionsStatus {
             host_os: "macos".into(),

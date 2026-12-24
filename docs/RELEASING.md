@@ -23,7 +23,7 @@ A version changes only after the owner confirms it; a bump is `+0.0.1`.
 
 ## Installing a local build
 
-- macOS: `bash scripts/install-macos.sh "<path to Macros in Sync.app>"`, which replaces `/Applications/Macros in Sync.app` and removes the previous copy once the new one verifies.
+- macOS: `bash scripts/install-macos.sh "<path to MacrosInSync.app>"`, which replaces `/Applications/MacrosInSync.app` and removes the previous copy once the new one verifies.
 - Windows: `powershell -ExecutionPolicy Bypass -File scripts/install-windows.ps1 -Installer "<setup.exe>"`.
 
 ## How updates reach users

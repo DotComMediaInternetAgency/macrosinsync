@@ -2,11 +2,11 @@
 
 ## Storage model
 
-Local libraries live in the application data `libraries/` directory as readable JSON (`schema_version: 1`). Users can choose a custom folder or pick a detected OneDrive, MEGA, Dropbox, or Google Drive folder. Macros in Sync never requests or stores provider credentials; desktop sync clients own remote transfer and authentication.
+Local libraries live in the application data `libraries/` directory as readable JSON (`schema_version: 1`). Users can choose a custom folder or pick a detected OneDrive, MEGA, Dropbox, or Google Drive folder. MacrosInSync never requests or stores provider credentials; desktop sync clients own remote transfer and authentication.
 
 ## Current behavior
 
-- **Folder selection & config**: Selecting a provider or custom folder creates a `Macros in Sync` subfolder and records it in `sync-folder.json`. Disconnecting keeps local libraries. A folder that is offline is left alone.
+- **Folder selection & config**: Selecting a provider or custom folder creates a `MacrosInSync` subfolder and records it in `sync-folder.json`. Disconnecting keeps local libraries. A folder that is offline is left alone.
 - **When it runs**: at startup, after every local change, on **Sync now**, and when the watcher (`4s` poll) sees the folder change.
 - **Three-way merge**: `sync-base.json`, local to each computer, holds the copy of each library both sides last agreed on. A change or deletion on one side is applied to the other, after a backup. Changes on both sides become a conflict. An edit wins over a deletion.
 - **Safeguards**: files that cannot be parsed (for example half downloaded) are never treated as deletions. A folder with no libraries at all is filled again rather than emptying this computer, so deleting your only library may not propagate. Sync copies stay local.

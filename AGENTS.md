@@ -1,4 +1,4 @@
-# Macros in Sync Agent Guidelines
+# MacrosInSync Agent Guidelines
 
 Follow the workspace rules in `../AGENTS.md` where that file exists, and the project contract in [`docs/DEVELOPER_INSTRUCTIONS.md`](docs/DEVELOPER_INSTRUCTIONS.md).
 

@@ -22,10 +22,10 @@ export function Sidebar({
       <div>
         <div className="brand">
           <div className="brand-mark">
-            <img src={logoMark} alt="Macros in Sync logo" />
+            <img src={logoMark} alt="MacrosInSync logo" />
           </div>
           <div>
-            <b>Macros in Sync</b>
+            <b>MacrosInSync</b>
             <small>Personal automation</small>
           </div>
         </div>

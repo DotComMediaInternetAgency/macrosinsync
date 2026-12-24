@@ -2,7 +2,7 @@
 
 ## Selected identity
 
-**Keycap Monogram** is the selected identity for Macros in Sync. The mark combines a rounded keycap with a linked shortcut glyph and a small amber status dot. Use this identity across the desktop UI, application icon, menu bar, and Windows notification area so the product has one recognizable mark.
+**Keycap Monogram** is the selected identity for MacrosInSync. The mark combines a rounded keycap with a linked shortcut glyph and a small amber status dot. Use this identity across the desktop UI, application icon, menu bar, and Windows notification area so the product has one recognizable mark.
 
 The source PNGs and exported sizes are in [`../brand/concepts/keycap-monogram/`](../brand/concepts/keycap-monogram/). The folder index documents the other concepts and the available files.
 

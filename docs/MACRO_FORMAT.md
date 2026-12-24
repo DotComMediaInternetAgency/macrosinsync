@@ -9,7 +9,7 @@ Libraries are versioned JSON objects (`schema_version: 1`) with a stable ID, dis
   "schema_version": 1,
   "id": "starter",
   "name": "Getting started",
-  "author": "Macros in Sync",
+  "author": "MacrosInSync",
   "version": "1.0.0",
   "updated_at_ms": 1766440000000,
   "source": "local",

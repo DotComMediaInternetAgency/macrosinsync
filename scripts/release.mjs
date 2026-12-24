@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Releases Macros in Sync from this computer. Nothing is built on GitHub.
+// Releases MacrosInSync from this computer. Nothing is built on GitHub.
 // See docs/RELEASING.md.
 //
 //   node scripts/release.mjs [--bump | --keep]
@@ -199,8 +199,8 @@ const bundle = join(target, "bundle");
 const short = arch === "aarch64" ? "aarch64" : "x64";
 // Installed apps trust only the key compiled into them, so check it before publishing.
 const binary = windows
-  ? join(target, "macros-in-sync.exe")
-  : join(bundle, "macos", "Macros in Sync.app", "Contents", "MacOS", "macros-in-sync");
+  ? join(target, "MacrosInSync.exe")
+  : join(bundle, "macos", "MacrosInSync.app", "Contents", "MacOS", "MacrosInSync");
 if (!readFileSync(binary).includes(conf.plugins.updater.pubkey)) {
   fail("the built app does not contain the current update key; nothing was published.");
 }
@@ -214,17 +214,17 @@ let update; // The file installed apps download.
 let signatureFile;
 const files = [];
 if (windows) {
-  const setup = join(bundle, "nsis", `Macros in Sync_${version}_${short}-setup.exe`);
-  update = asset(setup, `Macros-in-Sync_${version}_${short}-setup.exe`);
+  const setup = join(bundle, "nsis", `MacrosInSync_${version}_${short}-setup.exe`);
+  update = asset(setup, `MacrosInSync_${version}_${short}-setup.exe`);
   signatureFile = `${setup}.sig`;
 } else {
-  const archive = join(bundle, "macos", "Macros in Sync.app.tar.gz");
-  update = asset(archive, `Macros-in-Sync_${version}_${short}.app.tar.gz`);
+  const archive = join(bundle, "macos", "MacrosInSync.app.tar.gz");
+  update = asset(archive, `MacrosInSync_${version}_${short}.app.tar.gz`);
   signatureFile = `${archive}.sig`;
   files.push(
     asset(
-      join(bundle, "dmg", `Macros in Sync_${version}_${short}.dmg`),
-      `Macros-in-Sync_${version}_${short}.dmg`,
+      join(bundle, "dmg", `MacrosInSync_${version}_${short}.dmg`),
+      `MacrosInSync_${version}_${short}.dmg`,
     ),
   );
 }
@@ -258,7 +258,7 @@ if (overwrite) {
 } else {
   const notesFile = join(out, "notes.md");
   writeFileSync(notesFile, body);
-  run("gh", ["release", "create", tag, ...files, "--repo", slug, "--title", `Macros in Sync ${tag}`, "--notes-file", notesFile]);
+  run("gh", ["release", "create", tag, ...files, "--repo", slug, "--title", `MacrosInSync ${tag}`, "--notes-file", notesFile]);
 }
 console.log(`${tag} published for ${platform}.`);
-if (!windows) console.log(`Installer: ${join(bundle, "macos", "Macros in Sync.app")}`);
+if (!windows) console.log(`Installer: ${join(bundle, "macos", "MacrosInSync.app")}`);

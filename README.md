@@ -1,8 +1,8 @@
-# Macros in Sync
+# MacrosInSync
 
 **Your text macros and shortcuts on macOS and Windows, kept in step through your own cloud folder.** No account and no server: libraries are readable JSON files that stay on your computers.
 
-<img src="brand/concepts/keycap-monogram/app-icon-dark.png" alt="Macros in Sync icon" width="128">
+<img src="brand/concepts/keycap-monogram/app-icon-dark.png" alt="MacrosInSync icon" width="128">
 
 > **Status: early development, not yet released.** The macOS source compiles and its unit tests pass. The app has not been run end to end, and only the Windows platform adapter, not the whole app, has been compiled for Windows.
 
@@ -14,7 +14,7 @@ There are no downloads yet. Releases will appear on the [Releases](https://githu
 
 Macros type into whichever app is focused, so inspect imported libraries before running them. Libraries, including their text, are **stored unencrypted** and copied to any sync folder you choose: do not put passwords or keys in macros. The only network requests the app makes itself are update checks to GitHub. See [SECURITY.md](SECURITY.md).
 
-Macros in Sync is a Tauri desktop application for macOS and Windows. It stores versioned macro libraries as readable JSON, registers global shortcuts with an interactive chord recorder, checks live OS permissions, mirrors libraries into a user-selected cloud folder with guided sync-conflict review, and lets users inspect portable library files before importing.
+MacrosInSync is a Tauri desktop application for macOS and Windows. It stores versioned macro libraries as readable JSON, registers global shortcuts with an interactive chord recorder, checks live OS permissions, mirrors libraries into a user-selected cloud folder with guided sync-conflict review, and lets users inspect portable library files before importing.
 
 ## Current capabilities
 

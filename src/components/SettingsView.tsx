@@ -81,7 +81,7 @@ export function SettingsView({
         <span className="eyebrow">Cloud folder</span>
         <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>Local Folder Mirroring</h2>
         <p style={{ margin: 0, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.55 }}>
-          Mirrors library JSON files into a local folder maintained by your desktop cloud client. Macros in Sync never stores provider credentials.
+          Mirrors library JSON files into a local folder maintained by your desktop cloud client. MacrosInSync never stores provider credentials.
         </p>
 
         <div className="provider-list">

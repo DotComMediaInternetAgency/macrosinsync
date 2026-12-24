@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Macros in Sync",
+  "productName": "MacrosInSync",
+  "mainBinaryName": "MacrosInSync",
   "version": "0.1.0",
   "identifier": "com.macrosinsync.app",
   "build": {
@@ -13,12 +14,22 @@
     "windows": [
       {
         "label": "main",
-        "title": "Macros in Sync",
+        "title": "MacrosInSync",
         "width": 1280,
         "height": 840,
         "minWidth": 940,
         "minHeight": 640,
         "center": true,
+        "visible": false
+      },
+      {
+        "label": "permissions-guide",
+        "title": "Accessibility Guide",
+        "url": "index.html?view=guide",
+        "width": 316,
+        "height": 430,
+        "resizable": false,
+        "alwaysOnTop": true,
         "visible": false
       }
     ]

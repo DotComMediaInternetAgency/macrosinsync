@@ -6,6 +6,7 @@
 
 - Launch at login, hidden start, one running copy, and Dock icon that follows the window.
 - Notifications for failed macros, lost Accessibility permission and sync conflicts.
+- A step-by-step Accessibility guide beside System Settings on macOS.
 - Pause shortcuts, and tray items for it, launch at login and updates.
 - Signed updates from GitHub releases with **Check for updates** and **Install automatically**.
 

@@ -34,7 +34,7 @@ const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// Where Task Manager records that the user switched a startup entry off.
 const APPROVED_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-const RUN_NAME: &str = "Macros in Sync";
+const RUN_NAME: &str = "MacrosInSync";
 /// Marks a start made by the Run entry, so that the window stays hidden.
 const LOGIN_ARG: &str = "--login";
 

@@ -101,7 +101,7 @@ export function OnboardingModal({
                 <span className="onboarding-art-glow" aria-hidden="true" />
               </div>
               <div className="onboarding-copy">
-                <span className="eyebrow">Welcome to Macros in Sync</span>
+                <span className="eyebrow">Welcome to MacrosInSync</span>
                 <h2 id="onboarding-title">A calm, local-first automation desk</h2>
                 <p>
                   Build readable keyboard and window workflows that stay under your control on macOS and Windows. Every macro is stored as inspectable JSON—no hidden background daemons or arbitrary shell scripts.
@@ -163,8 +163,8 @@ export function OnboardingModal({
                 <h2 id="onboarding-title">Permissions & multi-display window actions</h2>
                 <p>
                   {isMac
-                    ? "On macOS, simulated typing, global shortcuts, and window controls use native CoreGraphics & Accessibility APIs. Enable Macros in Sync under Privacy & Security → Accessibility."
-                    : "On Windows, Macros in Sync uses native Win32 SendInput, EnumDisplayMonitors, ShowWindow, and SetWindowPos—subject to Windows UIPI elevation boundaries."}
+                    ? "On macOS, simulated typing, global shortcuts, and window controls use native CoreGraphics & Accessibility APIs. Enable MacrosInSync under Privacy & Security → Accessibility."
+                    : "On Windows, MacrosInSync uses native Win32 SendInput, EnumDisplayMonitors, ShowWindow, and SetWindowPos—subject to Windows UIPI elevation boundaries."}
                 </p>
                 <div className="perm-card" style={{ marginTop: 4 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

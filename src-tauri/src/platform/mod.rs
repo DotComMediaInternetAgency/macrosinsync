@@ -1,4 +1,4 @@
-//! Cross-platform OS adapter boundary for Macros in Sync.
+//! Cross-platform OS adapter boundary for MacrosInSync.
 //!
 //! Abstracts permissions, keyboard/text injection, monitor enumeration, and
 //! active-window control across macOS and Windows.
@@ -229,7 +229,24 @@ fn named_key_to_hid(name: &str) -> Option<u16> {
     }
 }
 
+/// What the permission guide needs to know to follow System Settings.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PermissionGuideContext {
+    pub accessibility: bool,
+    pub system_settings_open: bool,
+    pub auth_prompt_visible: bool,
+    pub settings_x: Option<i32>,
+    pub settings_y: Option<i32>,
+}
+
 pub trait PlatformDriver: Send + Sync {
+    fn permission_guide_context(&self) -> PermissionGuideContext {
+        PermissionGuideContext {
+            accessibility: self.permissions_status().accessibility,
+            ..Default::default()
+        }
+    }
     fn permissions_status(&self) -> PermissionsStatus;
     fn running_sync_clients(&self) -> Vec<String>;
     fn open_permission_settings(&self, kind: &str) -> Result<(), PlatformError>;

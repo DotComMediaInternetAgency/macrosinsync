@@ -12,6 +12,10 @@ The shared Rust core (`model.rs`, `lib.rs`) owns macro validation, persistence, 
 
 Input is posted at `CGEventTapLocation::Session`, after shortcut modifiers are released (`CGEventSourceFlagsState`). Window actions use the Accessibility API (`AXUIElement`). Launch at login uses `SMAppService` (macOS 13+) and recognises a login launch from its Apple event. The app opts out of App Nap, detects screen lock with `CGSessionCopyCurrentDictionary`, and posts notifications through `UNUserNotificationCenter`, which needs an app bundle.
 
+## Accessibility guide
+
+Asking for Accessibility calls `CGRequestPostEventAccess`, which lists MacrosInSync and shows the system prompt, opens **Privacy & Security → Accessibility**, and shows the always-on-top `permissions-guide` window beside it. The guide follows the System Settings window and highlights the password step when `SecurityAgent` appears (`CGWindowListCopyWindowInfo`). macOS does not let an app point at or click controls inside System Settings.
+
 ## Provider folders & tray behavior
 
 Detects `~/Library/CloudStorage/*` entries for OneDrive, Dropbox, Google Drive, and MEGA plus fallback home folders (`~/OneDrive`, `~/MEGA`), checks directory writability and running sync-client processes on snapshot refresh, and lets users pick any custom folder. Closing the main window hides to the macOS menu bar using `brand/concepts/keycap-monogram/menubar-template-32.png` with Tauri's templated icon API; the template is monochrome and adapts to the menu bar appearance. Dock reopen (`RunEvent::Reopen`) and tray actions restore via `app.show()` + `unminimize` + `show` + `set_focus`. See [Brand and Asset Guidelines](BRAND_GUIDELINES.md) for the shared icon contract.

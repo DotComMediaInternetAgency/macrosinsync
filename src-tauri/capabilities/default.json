@@ -1,1 +1,1 @@
-{"identifier":"default","description":"Default desktop application permissions","windows":["main"],"permissions":["core:default","dialog:default","global-shortcut:default"]}
+{"identifier":"default","description":"Default desktop application permissions","windows":["main","permissions-guide"],"permissions":["core:default","dialog:default","global-shortcut:default"]}

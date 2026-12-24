@@ -1,6 +1,6 @@
 # Architecture
 
-Macros in Sync is a local-first desktop macro manager for macOS and Windows. The React UI is shared. Rust owns library persistence, validation, import inspection, sync-conflict diffing, macro execution coordination, and OS-facing integrations through Tauri commands and platform adapters.
+MacrosInSync is a local-first desktop macro manager for macOS and Windows. The React UI is shared. Rust owns library persistence, validation, import inspection, sync-conflict diffing, macro execution coordination, and OS-facing integrations through Tauri commands and platform adapters.
 
 ```mermaid
 flowchart LR

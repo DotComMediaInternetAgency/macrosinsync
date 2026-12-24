@@ -19,7 +19,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent, Wry};
+use tauri::{AppHandle, Emitter, LogicalPosition, Manager, State, WindowEvent, Wry};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
@@ -29,8 +29,8 @@ use crate::model::{
     CURRENT_SCHEMA_VERSION, MAX_IMPORT_BYTES,
 };
 use crate::platform::{
-    native_driver, parse_key_chord, LoginItemStatus, PermissionsStatus, PlatformDriver,
-    PlatformError, WindowActionKind,
+    native_driver, parse_key_chord, LoginItemStatus, PermissionGuideContext, PermissionsStatus,
+    PlatformDriver, PlatformError, WindowActionKind,
 };
 
 #[derive(Clone, Serialize)]
@@ -320,7 +320,7 @@ fn starter_library() -> Library {
         schema_version: CURRENT_SCHEMA_VERSION,
         id: "starter".into(),
         name: "Getting started".into(),
-        author: Some("Macros in Sync".into()),
+        author: Some("MacrosInSync".into()),
         version: Some("1.0.0".into()),
         updated_at_ms: Some(now_millis()),
         source: "local".into(),
@@ -538,7 +538,7 @@ fn refresh_hotkeys(app: &AppHandle) {
         .unwrap_or_default();
 
     if let Err(error) = app.global_shortcut().unregister_all() {
-        eprintln!("Macros in Sync: could not release shortcuts: {error}");
+        eprintln!("MacrosInSync: could not release shortcuts: {error}");
     }
     let issues: Vec<LoadIssue> = bindings
         .into_iter()
@@ -687,8 +687,61 @@ fn refresh_permissions(state: State<'_, AppState>) -> Snapshot {
     snapshot(&state)
 }
 
+const GUIDE_WINDOW: &str = "permissions-guide";
+
+/// Keeps the guide just left of System Settings.
+fn position_guide_window(app: &AppHandle, context: &PermissionGuideContext) {
+    if let Some(window) = app.get_webview_window(GUIDE_WINDOW) {
+        let x = context.settings_x.map_or(48, |x| (x - 332).max(24));
+        let y = context.settings_y.unwrap_or(140);
+        if let Err(error) = window.set_position(LogicalPosition::new(x, y)) {
+            eprintln!("MacrosInSync: could not move the permission guide: {error}");
+        }
+    }
+}
+
+/// Asks macOS for Accessibility, which lists the app and opens System Settings,
+/// then shows the steps beside it.
 #[tauri::command]
-fn open_permission_settings(kind: String, state: State<'_, AppState>) -> Result<(), String> {
+fn open_permission_guide(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    state
+        .driver
+        .request_permission("accessibility")
+        .map_err(|e| e.to_string())?;
+    position_guide_window(&app, &state.driver.permission_guide_context());
+    restore_window(&app, GUIDE_WINDOW)
+}
+
+#[tauri::command]
+fn get_permission_guide_context(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> PermissionGuideContext {
+    let context = state.driver.permission_guide_context();
+    if context.system_settings_open {
+        position_guide_window(&app, &context);
+    }
+    context
+}
+
+#[tauri::command]
+fn close_permission_guide(app: AppHandle) {
+    if let Some(window) = app.get_webview_window(GUIDE_WINDOW) {
+        if let Err(error) = window.close() {
+            eprintln!("MacrosInSync: could not close the permission guide: {error}");
+        }
+    }
+}
+
+#[tauri::command]
+fn open_permission_settings(
+    kind: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    if cfg!(target_os = "macos") && kind != "input_monitoring" {
+        return open_permission_guide(app, state);
+    }
     state
         .driver
         .open_permission_settings(&kind)
@@ -1087,7 +1140,7 @@ async fn choose_sync_folder(
         .blocking_pick_folder();
     if let Some(p) = picked {
         let path = p.into_path().map_err(|e| e.to_string())?;
-        let target = path.join("Macros in Sync");
+        let target = path.join("MacrosInSync");
         return apply_sync_folder(target, &app, &state);
     }
     Ok(snapshot(&state))
@@ -1103,7 +1156,7 @@ fn select_sync_provider(
         .into_iter()
         .find(|p| p.id == provider_id && p.exists)
         .ok_or("Provider folder was not detected")?;
-    let target = PathBuf::from(p.path.unwrap()).join("Macros in Sync");
+    let target = PathBuf::from(p.path.unwrap()).join("MacrosInSync");
     apply_sync_folder(target, &app, &state)
 }
 
@@ -1438,7 +1491,7 @@ fn refresh_tray(app: &AppHandle) {
             .pause_shortcuts
             .set_checked(preferences(&state).shortcuts_paused)
     }) {
-        eprintln!("Macros in Sync: could not update the tray menu: {error}");
+        eprintln!("MacrosInSync: could not update the tray menu: {error}");
     }
 }
 
@@ -1446,7 +1499,7 @@ fn refresh_tray(app: &AppHandle) {
 fn show_in_dock(app: &AppHandle, visible: bool) {
     #[cfg(target_os = "macos")]
     if let Err(error) = app.set_dock_visibility(visible) {
-        eprintln!("Macros in Sync: could not change Dock visibility: {error}");
+        eprintln!("MacrosInSync: could not change Dock visibility: {error}");
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (app, visible);
@@ -1482,7 +1535,7 @@ fn restore_window(app: &AppHandle, label: &str) -> Result<(), String> {
 
 fn restore_window_logged(app: &AppHandle, label: &str, source: &str) {
     if let Err(error) = restore_window(app, label) {
-        eprintln!("Macros in Sync: failed to restore {label} window from {source}: {error}");
+        eprintln!("MacrosInSync: failed to restore {label} window from {source}: {error}");
     }
 }
 
@@ -1673,9 +1726,20 @@ pub fn run() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 if let Err(error) = window.hide() {
-                    eprintln!("Macros in Sync: failed to hide the window: {error}");
+                    eprintln!("MacrosInSync: failed to hide the window: {error}");
                 }
-                show_in_dock(window.app_handle(), false);
+                // The Dock icon stays while the other window is still open.
+                let other_open =
+                    window
+                        .app_handle()
+                        .webview_windows()
+                        .iter()
+                        .any(|(label, other)| {
+                            label != window.label() && other.is_visible().unwrap_or(false)
+                        });
+                if !other_open {
+                    show_in_dock(window.app_handle(), false);
+                }
             }
         })
         .setup(move |app| {
@@ -1747,13 +1811,8 @@ pub fn run() {
                 None::<&str>,
             )?;
             let sep = PredefinedMenuItem::separator(app)?;
-            let quit_item = MenuItem::with_id(
-                app,
-                "quit",
-                "Quit Macros in Sync",
-                true,
-                Some("CmdOrCtrl+Q"),
-            )?;
+            let quit_item =
+                MenuItem::with_id(app, "quit", "Quit MacrosInSync", true, Some("CmdOrCtrl+Q"))?;
 
             let tray_menu = Menu::with_items(
                 app,
@@ -1775,7 +1834,7 @@ pub fn run() {
 
             let tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
-                .tooltip("Macros in Sync");
+                .tooltip("MacrosInSync");
 
             #[cfg(target_os = "macos")]
             let tray_builder = tray_builder.icon_templated(tauri::include_image!(
@@ -1868,6 +1927,9 @@ pub fn run() {
             get_snapshot,
             refresh_permissions,
             open_permission_settings,
+            open_permission_guide,
+            get_permission_guide_context,
+            close_permission_guide,
             request_permission,
             create_library,
             delete_library,
@@ -1897,7 +1959,7 @@ pub fn run() {
             install_update
         ])
         .build(tauri::generate_context!())
-        .expect("failed to build Macros in Sync");
+        .expect("failed to build MacrosInSync");
 
     app.run(|_app, _event| {
         #[cfg(target_os = "macos")]

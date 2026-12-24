@@ -109,7 +109,7 @@ mod imp {
 
     pub fn send(app: &AppHandle, title: &str, body: &str) {
         if let Err(error) = app.notification().builder().title(title).body(body).show() {
-            eprintln!("Macros in Sync: notification failed: {error}");
+            eprintln!("MacrosInSync: notification failed: {error}");
         }
     }
 }
