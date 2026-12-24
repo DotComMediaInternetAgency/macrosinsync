@@ -21,16 +21,6 @@
         "minHeight": 640,
         "center": true,
         "visible": false
-      },
-      {
-        "label": "permissions-guide",
-        "title": "Accessibility Guide",
-        "url": "index.html?view=guide",
-        "width": 316,
-        "height": 430,
-        "resizable": false,
-        "alwaysOnTop": true,
-        "visible": false
       }
     ]
   },

@@ -19,7 +19,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, LogicalPosition, Manager, State, WindowEvent, Wry};
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent, Wry};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
@@ -29,8 +29,8 @@ use crate::model::{
     CURRENT_SCHEMA_VERSION, MAX_IMPORT_BYTES,
 };
 use crate::platform::{
-    native_driver, parse_key_chord, LoginItemStatus, PermissionGuideContext, PermissionsStatus,
-    PlatformDriver, PlatformError, WindowActionKind,
+    native_driver, parse_key_chord, LoginItemStatus, PermissionsStatus, PlatformDriver,
+    PlatformError, WindowActionKind,
 };
 
 #[derive(Clone, Serialize)]
@@ -687,50 +687,50 @@ fn refresh_permissions(state: State<'_, AppState>) -> Snapshot {
     snapshot(&state)
 }
 
-const GUIDE_WINDOW: &str = "permissions-guide";
-
-/// Keeps the guide just left of System Settings.
-fn position_guide_window(app: &AppHandle, context: &PermissionGuideContext) {
-    if let Some(window) = app.get_webview_window(GUIDE_WINDOW) {
-        let x = context.settings_x.map_or(48, |x| (x - 332).max(24));
-        let y = context.settings_y.unwrap_or(140);
-        if let Err(error) = window.set_position(LogicalPosition::new(x, y)) {
-            eprintln!("MacrosInSync: could not move the permission guide: {error}");
-        }
-    }
-}
-
 /// Asks macOS for Accessibility, which lists the app and opens System Settings,
-/// then shows the steps beside it.
+/// then shows the steps beside it and follows the window until access is on.
 #[tauri::command]
 fn open_permission_guide(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     state
         .driver
         .request_permission("accessibility")
         .map_err(|e| e.to_string())?;
-    position_guide_window(&app, &state.driver.permission_guide_context());
-    restore_window(&app, GUIDE_WINDOW)
+    #[cfg(target_os = "macos")]
+    follow_permission_guide(app)?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+    Ok(())
 }
 
-#[tauri::command]
-fn get_permission_guide_context(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> PermissionGuideContext {
-    let context = state.driver.permission_guide_context();
-    if context.system_settings_open {
-        position_guide_window(&app, &context);
+#[cfg(target_os = "macos")]
+fn follow_permission_guide(app: AppHandle) -> Result<(), String> {
+    use crate::platform::permission_panel;
+    static FOLLOWING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    app.run_on_main_thread(permission_panel::show)
+        .map_err(|e| e.to_string())?;
+    if FOLLOWING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Ok(());
     }
-    context
-}
-
-#[tauri::command]
-fn close_permission_guide(app: AppHandle) {
-    if let Some(window) = app.get_webview_window(GUIDE_WINDOW) {
-        if let Err(error) = window.close() {
-            eprintln!("MacrosInSync: could not close the permission guide: {error}");
+    thread::spawn(move || {
+        // Give the panel time to appear, then follow it for at most ten minutes.
+        for _ in 0..1200 {
+            thread::sleep(Duration::from_millis(500));
+            if !permission_panel::is_open() {
+                break;
+            }
+            let context = app.state::<AppState>().driver.permission_guide_context();
+            let granted = context.accessibility;
+            let _ = app.run_on_main_thread(move || permission_panel::update(&context));
+            if granted {
+                let _ = app.emit("macros-updated", ());
+                thread::sleep(Duration::from_secs(3));
+                break;
+            }
         }
-    }
+        let _ = app.run_on_main_thread(permission_panel::close);
+        FOLLOWING.store(false, std::sync::atomic::Ordering::SeqCst);
+    });
+    Ok(())
 }
 
 #[tauri::command]
@@ -1728,18 +1728,7 @@ pub fn run() {
                 if let Err(error) = window.hide() {
                     eprintln!("MacrosInSync: failed to hide the window: {error}");
                 }
-                // The Dock icon stays while the other window is still open.
-                let other_open =
-                    window
-                        .app_handle()
-                        .webview_windows()
-                        .iter()
-                        .any(|(label, other)| {
-                            label != window.label() && other.is_visible().unwrap_or(false)
-                        });
-                if !other_open {
-                    show_in_dock(window.app_handle(), false);
-                }
+                show_in_dock(window.app_handle(), false);
             }
         })
         .setup(move |app| {
@@ -1928,8 +1917,6 @@ pub fn run() {
             refresh_permissions,
             open_permission_settings,
             open_permission_guide,
-            get_permission_guide_context,
-            close_permission_guide,
             request_permission,
             create_library,
             delete_library,

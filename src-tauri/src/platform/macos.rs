@@ -369,9 +369,11 @@ impl MacOsDriver {
     }
 }
 
-/// Owner and top-left corner of each on-screen window. Neither needs Screen
-/// Recording permission.
-fn on_screen_windows() -> Vec<(String, Option<(i32, i32)>)> {
+/// Owner and frame of each on-screen window. Neither needs Screen Recording
+/// permission.
+type WindowFrame = (i32, i32, i32, i32);
+
+fn on_screen_windows() -> Vec<(String, Option<WindowFrame>)> {
     const ON_SCREEN_ONLY: u32 = 1;
     let list = unsafe { CGWindowListCopyWindowInfo(ON_SCREEN_ONLY, 0) };
     if list.is_null() {
@@ -391,8 +393,8 @@ fn on_screen_windows() -> Vec<(String, Option<(i32, i32)>)> {
             };
             let bounds: *const AnyObject =
                 msg_send![info, objectForKey: &*NSString::from_str("kCGWindowBounds")];
-            let corner = bounds.as_ref().map(|bounds| {
-                let coordinate = |key: &str| {
+            let frame = bounds.as_ref().and_then(|bounds| {
+                let value = |key: &str| {
                     let number: *const AnyObject =
                         msg_send![bounds, objectForKey: &*NSString::from_str(key)];
                     number.as_ref().map(|number| {
@@ -400,13 +402,9 @@ fn on_screen_windows() -> Vec<(String, Option<(i32, i32)>)> {
                         value as i32
                     })
                 };
-                (coordinate("X"), coordinate("Y"))
+                Some((value("X")?, value("Y")?, value("Width")?, value("Height")?))
             });
-            let corner = match corner {
-                Some((Some(x), Some(y))) => Some((x, y)),
-                _ => None,
-            };
-            windows.push((owner.to_string(), corner));
+            windows.push((owner.to_string(), frame));
         }
         CFRelease(list);
     }
@@ -419,19 +417,22 @@ impl PlatformDriver for MacOsDriver {
             accessibility: unsafe { AXIsProcessTrusted() },
             ..Default::default()
         };
-        for (owner, corner) in on_screen_windows() {
+        let mut settings_windows = Vec::new();
+        for (owner, frame) in on_screen_windows() {
             match owner.as_str() {
                 "SecurityAgent" | "CoreServicesUIAgent" => context.auth_prompt_visible = true,
-                "System Settings" => {
-                    context.system_settings_open = true;
-                    if context.settings_x.is_none() {
-                        context.settings_x = corner.map(|c| c.0);
-                        context.settings_y = corner.map(|c| c.1);
-                    }
-                }
+                "System Settings" => settings_windows.extend(frame),
                 _ => {}
             }
         }
+        // The largest is the window itself; any other is a sheet or dialog.
+        let area = |f: &WindowFrame| i64::from(f.2) * i64::from(f.3);
+        context.settings_frame = settings_windows.iter().copied().max_by_key(area);
+        context.sheet_open = settings_windows
+            .iter()
+            .filter(|f| f.2 > 200 && f.3 > 100)
+            .count()
+            > 1;
         context
     }
 

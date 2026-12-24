@@ -8,6 +8,8 @@ use std::fmt;
 
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+pub mod permission_panel;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -230,14 +232,14 @@ fn named_key_to_hid(name: &str) -> Option<u16> {
 }
 
 /// What the permission guide needs to know to follow System Settings.
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Default)]
 pub struct PermissionGuideContext {
     pub accessibility: bool,
-    pub system_settings_open: bool,
+    /// The System Settings window: left, top, width, height.
+    pub settings_frame: Option<(i32, i32, i32, i32)>,
+    /// A sheet or dialog of System Settings is in front of the list.
+    pub sheet_open: bool,
     pub auth_prompt_visible: bool,
-    pub settings_x: Option<i32>,
-    pub settings_y: Option<i32>,
 }
 
 pub trait PlatformDriver: Send + Sync {

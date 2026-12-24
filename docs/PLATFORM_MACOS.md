@@ -14,7 +14,7 @@ Input is posted at `CGEventTapLocation::Session`, after shortcut modifiers are r
 
 ## Accessibility guide
 
-Asking for Accessibility calls `CGRequestPostEventAccess`, which lists MacrosInSync and shows the system prompt, opens **Privacy & Security → Accessibility**, and shows the always-on-top `permissions-guide` window beside it. The guide follows the System Settings window and highlights the password step when `SecurityAgent` appears (`CGWindowListCopyWindowInfo`). macOS does not let an app point at or click controls inside System Settings.
+Asking for Accessibility calls `CGRequestPostEventAccess`, which lists MacrosInSync and shows the system prompt, opens **Privacy & Security → Accessibility**, and shows a floating AppKit panel beside it (`src-tauri/src/platform/permission_panel.rs`) with an arrow at the **+** below the app list. Both follow the System Settings window and the password prompt (`CGWindowListCopyWindowInfo`). macOS has no API for this, and an app without Accessibility cannot read or click controls in another app, so the arrow is placed from the window frame: it can be off when the list is short or a future macOS moves the button. The steps shown depend on whether macOS is 27.3 or later.
 
 ## Provider folders & tray behavior
 
