@@ -6,6 +6,8 @@ import { LibraryInfo, MacroDef, MacroRunEvent } from "../types";
 
 interface Props {
   libraries: LibraryInfo[];
+  /** A macro to run as soon as the pop-up opens. */
+  runMacroId?: string | null;
   paused: boolean;
   onResume: () => void;
   onClose: () => void;
@@ -18,7 +20,7 @@ interface Entry {
 }
 
 /** A place to press shortcuts safely and see which macro answered. */
-export function ShortcutTesterModal({ libraries, paused, onResume, onClose }: Props) {
+export function ShortcutTesterModal({ libraries, runMacroId, paused, onResume, onClose }: Props) {
   const [text, setText] = useState("");
   const [log, setLog] = useState<Entry[]>([]);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -49,6 +51,14 @@ export function ShortcutTesterModal({ libraries, paused, onResume, onClose }: Pr
       .then(() => add(true, `Ran '${macro.name}' from this window`))
       .catch((error) => add(false, `${macro.name}: ${String(error)}`));
   };
+
+  // Delayed so the field has the cursor first, and so it runs only once.
+  useEffect(() => {
+    const macro = macros.find((m) => m.id === runMacroId);
+    if (!macro) return;
+    const timer = window.setTimeout(() => run(macro), 250);
+    return () => window.clearTimeout(timer);
+  }, [runMacroId]);
 
   // A registered shortcut is taken by the system, so one that arrives here has
   // no macro listening for it.

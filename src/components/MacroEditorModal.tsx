@@ -278,7 +278,7 @@ export function MacroEditorModal({
             </span>
             <span>
               {recording
-                ? "Press key chord · Escape to cancel"
+                ? "Press the keys · Escape to cancel"
                 : "Modifier + key (e.g. Ctrl+Alt+F)"}
             </span>
           </div>
@@ -415,7 +415,7 @@ export function MacroEditorModal({
                       onChange={(e) =>
                         updateAction(idx, { kind: "type_text", text: e.target.value })
                       }
-                      placeholder="UTF-8 text to type at the current cursor..."
+                      placeholder="The text to type where your cursor is..."
                     />
                   </label>
                 )}

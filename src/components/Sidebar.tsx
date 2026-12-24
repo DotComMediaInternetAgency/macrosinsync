@@ -1,11 +1,25 @@
-import { BarChart3, Cloud, Command, Library, Settings2 } from "lucide-react";
+import {
+  AlertTriangle,
+  BarChart3,
+  CheckCircle2,
+  Cloud,
+  CloudOff,
+  Command,
+  Library,
+  RefreshCw,
+  Settings2,
+} from "lucide-react";
 import logoMark from "../../brand/logo-mark-dark.png";
-import { NavTab } from "../types";
+import { NavTab, formatRelativeTime } from "../types";
 
 interface SidebarProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   syncPath: string | null;
+  syncAvailable: boolean;
+  syncing: boolean;
+  lastSyncMs: number | null;
+  issueCount: number;
   conflictCount: number;
   onConnectSync: () => void;
 }
@@ -14,11 +28,26 @@ export function Sidebar({
   activeTab,
   onSelectTab,
   syncPath,
+  syncAvailable,
+  syncing,
+  lastSyncMs,
+  issueCount,
   conflictCount,
   onConnectSync,
 }: SidebarProps) {
+  const [SyncIcon, syncLabel, tone] = !syncPath
+    ? [Cloud, "Not syncing", "idle"]
+    : syncing
+      ? [RefreshCw, "Syncing…", "busy"]
+      : !syncAvailable
+        ? [CloudOff, "Folder offline", "warn"]
+        : conflictCount > 0 || issueCount > 0
+          ? [AlertTriangle, "Needs attention", "warn"]
+          : [CheckCircle2, "In Sync", "ok"];
+  const folderName = syncPath?.split(/[\\/]/).filter(Boolean).pop();
+
   return (
-    <aside className="sidebar" aria-label="Workspace navigation">
+    <aside className="sidebar" aria-label="Main navigation">
       <div>
         <div className="brand">
           <div className="brand-mark">
@@ -30,7 +59,6 @@ export function Sidebar({
           </div>
         </div>
 
-        <div className="nav-label">Workspace</div>
         <nav className="nav-list">
           <button
             type="button"
@@ -66,30 +94,34 @@ export function Sidebar({
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeTab === "Settings" ? "active" : ""}`}
+            onClick={() => onSelectTab("Settings")}
+            aria-current={activeTab === "Settings" ? "page" : undefined}
+          >
+            <Settings2 />
+            <span>Settings</span>
+          </button>
         </nav>
       </div>
 
       <div className="side-bottom">
         <div className="sync-card">
-          <div className="sync-card-head">
-            <Cloud size={16} />
-            <span>Library sync</span>
+          <div className={`sync-card-head ${tone}`} role="status">
+            <SyncIcon size={16} />
+            <span>{syncLabel}</span>
           </div>
-          <p>{syncPath ?? "Choose a cloud folder to sync your libraries."}</p>
+          <p title={syncPath ?? undefined}>
+            {syncPath
+              ? `${folderName} · ${formatRelativeTime(lastSyncMs)}`
+              : "Choose a cloud folder to sync your libraries."}
+          </p>
           <button type="button" className="subtle-button" onClick={onConnectSync}>
             {syncPath ? "Change folder" : "Connect folder"}
           </button>
         </div>
-
-        <button
-          type="button"
-          className={`nav-item ${activeTab === "Settings" ? "active" : ""}`}
-          onClick={() => onSelectTab("Settings")}
-          aria-current={activeTab === "Settings" ? "page" : undefined}
-        >
-          <Settings2 />
-          <span>Settings</span>
-        </button>
       </div>
     </aside>
   );

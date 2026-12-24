@@ -35,7 +35,6 @@ interface MacroWorkspaceProps {
   onRefreshPermissions: () => void;
   lastRunError: string | null;
   onClearRunError: () => void;
-  runningMacroId: string | null;
   syncError: string | null;
   loadIssues: LoadIssue[];
 }
@@ -55,7 +54,6 @@ export function MacroWorkspace({
   onRefreshPermissions,
   lastRunError,
   onClearRunError,
-  runningMacroId,
   syncError,
   loadIssues,
 }: MacroWorkspaceProps) {
@@ -241,7 +239,7 @@ export function MacroWorkspace({
               </h3>
               <p>
                 {flatMacros.length === 0
-                  ? "Create your first keyboard or window macro, or inspect a local .json library file before importing."
+                  ? "Create your first keyboard or window macro, or import a library file."
                   : "Try clearing the search query or switching back to All tags."}
               </p>
               <div className="alert-actions">
@@ -250,7 +248,7 @@ export function MacroWorkspace({
                 </button>
                 {flatMacros.length === 0 ? (
                   <button type="button" className="secondary" onClick={onImportLibrary}>
-                    Import .json
+                    Import library
                   </button>
                 ) : (
                   <button
@@ -327,7 +325,7 @@ export function MacroWorkspace({
                               className="icon-button"
                               title={`Run ${m.name}`}
                               aria-label={`Run ${m.name}`}
-                              disabled={m.actions.length === 0 || runningMacroId === m.id}
+                              disabled={m.actions.length === 0}
                               onClick={() => onRunMacro(m.id)}
                             >
                               <Play size={15} />

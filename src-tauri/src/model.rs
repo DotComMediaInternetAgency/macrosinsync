@@ -294,7 +294,7 @@ pub fn inspect_raw_library_json(
                 file_name,
                 file_path,
                 valid: false,
-                parse_error: Some(format!("JSON parse error: {e}")),
+                parse_error: Some(format!("This is not a valid library file: {e}")),
                 library: None,
                 collisions: vec![],
                 unsupported_actions: vec![],

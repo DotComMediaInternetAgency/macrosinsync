@@ -322,7 +322,7 @@ fn load_libraries_checked(root: &Path, location_label: &str) -> (Vec<Library>, V
                 issues.push(LoadIssue {
                     file_name,
                     location: location_label.into(),
-                    error: format!("Malformed JSON (preserved on disk): {err}"),
+                    error: format!("This file is damaged and was left untouched: {err}"),
                 });
             }
         }
@@ -431,6 +431,7 @@ fn sync_folder(app: &AppHandle) -> Result<(), String> {
     if !folder.is_dir() || folder == state.root {
         return Ok(());
     }
+    let _ = app.emit("sync-started", ());
     let (outcome, new_conflicts) = {
         let mut libraries = state.libraries.lock().map_err(|e| e.to_string())?;
         let before = build_sync_conflicts(&libraries).len();
@@ -619,7 +620,7 @@ fn snapshot(state: &AppState) -> Snapshot {
     } else if preferences.shortcuts_paused {
         "Shortcuts paused".into()
     } else if sync_error.is_some() {
-        "Sync folder offline · using local copy".into()
+        "Sync folder offline".into()
     } else if !conflicts.is_empty() {
         format!(
             "{} sync conflict{} need review",
@@ -633,9 +634,9 @@ fn snapshot(state: &AppState) -> Snapshot {
             if load_issues.len() == 1 { "" } else { "s" }
         )
     } else if sync_path.is_some() {
-        "All local libraries synced".into()
+        "In Sync".into()
     } else {
-        "Local libraries ready".into()
+        "Ready".into()
     };
 
     Snapshot {

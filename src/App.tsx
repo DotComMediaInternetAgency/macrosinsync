@@ -109,12 +109,12 @@ const TAB_HEADERS: Record<
   },
   "My Macros": {
     title: "My Macros",
-    subtitle: "Build small workflows that stay with you across your devices.",
+    subtitle: "Shortcuts that type and control windows, on all your computers.",
   },
   Libraries: {
-    title: "Libraries & Sync Conflicts",
+    title: "Libraries",
     subtitle:
-      "Inspect portable JSON library files and reconcile sync copies without silent overwrites.",
+      "Your sets of macros. Import, export, rename or delete them here.",
   },
   Settings: {
     title: "Settings",
@@ -132,9 +132,11 @@ export default function App() {
   );
   const [lastRunError, setLastRunError] = useState<string | null>(null);
   const update = useUpdateStatus();
+  const [syncing, setSyncing] = useState(false);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
 
-  const [showTester, setShowTester] = useState(false);
+  // Open when set; a macro id also runs that macro inside the pop-up.
+  const [tester, setTester] = useState<{ macroId: string | null } | null>(null);
   const [editorState, setEditorState] = useState<{
     open: boolean;
     libraryId: string;
@@ -143,7 +145,6 @@ export default function App() {
 
   const [showNewLibrary, setShowNewLibrary] = useState(false);
   const [newLibraryName, setNewLibraryName] = useState("");
-  const [runningMacroId, setRunningMacroId] = useState<string | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(() => {
     try {
       return window.localStorage.getItem(ONBOARDING_STORAGE_KEY) !== "seen";
@@ -192,6 +193,17 @@ export default function App() {
     let unlistenUpdate: (() => void) | undefined;
     let unlistenRun: (() => void) | undefined;
     let unlistenTab: (() => void) | undefined;
+    let unlistenSync: (() => void) | undefined;
+    let syncTimer: number | undefined;
+
+    // A pass takes milliseconds, so it is held long enough to be seen.
+    void listen("sync-started", () => {
+      setSyncing(true);
+      window.clearTimeout(syncTimer);
+      syncTimer = window.setTimeout(() => setSyncing(false), 1500);
+    }).then((fn) => {
+      unlistenSync = fn;
+    });
 
     void listen("macros-updated", () => void refresh()).then((fn) => {
       unlistenUpdate = fn;
@@ -226,6 +238,8 @@ export default function App() {
       unlistenUpdate?.();
       unlistenRun?.();
       unlistenTab?.();
+      unlistenSync?.();
+      window.clearTimeout(syncTimer);
       window.removeEventListener("focus", onFocus);
     };
   }, [refresh, notify]);
@@ -236,7 +250,7 @@ export default function App() {
     successMessage?: string,
   ): Promise<T | null> {
     if (!isTauri()) {
-      notify("Desktop actions require running inside the Tauri app.", true);
+      notify("This works in the desktop app only.", true);
       return null;
     }
     try {
@@ -265,7 +279,7 @@ export default function App() {
     actions: Action[];
   }) {
     if (!isTauri()) {
-      throw new Error("Saving macros requires running inside the Tauri desktop app.");
+      throw new Error("Saving works in the desktop app only.");
     }
     const next = await invoke<Snapshot>("save_macro", {
       libraryId: payload.libraryId,
@@ -278,25 +292,6 @@ export default function App() {
     });
     setSnapshot(next);
     notify(payload.macroId ? "Macro updated" : "Macro created");
-  }
-
-  async function handleRunMacro(macroId: string) {
-    if (!isTauri()) {
-      notify("Macro execution requires running inside the Tauri desktop app.", true);
-      return;
-    }
-    setRunningMacroId(macroId);
-    try {
-      const msg = await invoke<string>("run_macro", { macroId });
-      setLastRunError(null);
-      notify(msg);
-    } catch (e) {
-      const msg = String(e);
-      setLastRunError(msg);
-      notify(msg, true);
-    } finally {
-      setRunningMacroId(null);
-    }
   }
 
   async function handleInspectImport() {
@@ -314,7 +309,7 @@ export default function App() {
     const next = await runCommand<Snapshot>(
       "confirm_import_library",
       { filePath, stripConflictingHotkeys },
-      "Library imported (ready to inspect and run manually)",
+      "Library imported",
     );
     if (next) {
       setImportPreview(null);
@@ -329,12 +324,6 @@ export default function App() {
         ? "warning"
         : "";
 
-  const osLabel =
-    snapshot.permissions.host_os === "macos"
-      ? "macOS · Local"
-      : snapshot.permissions.host_os === "windows"
-        ? "Windows · Local"
-        : "Desktop · Preview";
 
   return (
     <main className="shell">
@@ -342,6 +331,10 @@ export default function App() {
         activeTab={tab}
         onSelectTab={setTab}
         syncPath={snapshot.sync_path}
+        syncAvailable={snapshot.sync_path_available}
+        syncing={syncing}
+        lastSyncMs={snapshot.last_sync_ms}
+        issueCount={snapshot.load_issues.length}
         conflictCount={snapshot.conflicts.length}
         onConnectSync={() => void runCommand("choose_sync_folder", undefined, "Sync folder updated")}
       />
@@ -349,8 +342,6 @@ export default function App() {
       <section className="workspace">
         <header className="topbar">
           <div className="crumb">
-            <span>Workspace</span>
-            <span aria-hidden="true">/</span>
             <strong>{tab}</strong>
           </div>
 
@@ -359,7 +350,6 @@ export default function App() {
               <span className="status-dot" aria-hidden="true" />
               <span>{snapshot.status}</span>
             </div>
-            <span className="os-badge">{osLabel}</span>
             <button
               type="button"
               className="secondary"
@@ -380,7 +370,7 @@ export default function App() {
             <div className="heading-actions">
               {tab === "My Macros" && (
                 <>
-                  <button type="button" className="secondary" onClick={() => setShowTester(true)}>
+                  <button type="button" className="secondary" onClick={() => setTester({ macroId: null })}>
                     <Keyboard size={15} /> Test
                   </button>
                   <button type="button" className="secondary" onClick={() => setShowNewLibrary(true)}>
@@ -471,7 +461,7 @@ export default function App() {
               onDeleteMacro={(macroId) =>
                 void runCommand("delete_macro", { macroId }, "Macro deleted")
               }
-              onRunMacro={(macroId) => void handleRunMacro(macroId)}
+              onRunMacro={(macroId) => setTester({ macroId })}
               onExportMacro={(macroId) =>
                 void runCommand("export_macro", { macroId }, "Macro exported")
               }
@@ -485,7 +475,6 @@ export default function App() {
               }
               lastRunError={lastRunError}
               onClearRunError={() => setLastRunError(null)}
-              runningMacroId={runningMacroId}
               syncError={snapshot.sync_error}
               loadIssues={snapshot.load_issues}
             />
@@ -579,14 +568,15 @@ export default function App() {
         </div>
       </section>
 
-      {showTester && (
+      {tester && (
         <ShortcutTesterModal
           libraries={snapshot.libraries}
           paused={snapshot.shortcuts_paused}
           onResume={() =>
             void runCommand("set_shortcuts_paused", { paused: false }, "Shortcuts resumed")
           }
-          onClose={() => setShowTester(false)}
+          onClose={() => setTester(null)}
+          runMacroId={tester.macroId}
         />
       )}
 

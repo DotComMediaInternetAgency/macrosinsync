@@ -62,9 +62,9 @@ export function ImportReview({ preview, onConfirm, onDiscard }: Props) {
               <b>{preview.library.version || "1.0.0"}</b>
             </div>
             <div>
-              <small>Format & count</small>
+              <small>Contains</small>
               <b>
-                v{preview.library.schema_version ?? 1} · {preview.library.macros.length} macro
+                {preview.library.macros.length} macro
                 {preview.library.macros.length === 1 ? "" : "s"}
               </b>
             </div>

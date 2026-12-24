@@ -326,6 +326,20 @@ select:focus-visible,
 .sync-card-head svg {
   color: var(--mint);
 }
+.sync-card-head.idle svg {
+  color: var(--text-muted);
+}
+.sync-card-head.warn svg {
+  color: var(--warning);
+}
+.sync-card-head.busy svg {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 .sync-card p {
   margin: 6px 0 10px;

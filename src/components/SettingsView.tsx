@@ -2,7 +2,6 @@ import {
   Cloud,
   Download,
   FolderOpen,
-  Monitor,
   Palette,
   ShieldAlert,
   ShieldCheck,
@@ -109,10 +108,10 @@ export function SettingsView({
       <div className="settings-page">
 
         {page === "sync" && (
-        <section className="card-panel" aria-label="Cloud folder mirroring">
-          <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>Local Folder Mirroring</h2>
+        <section className="card-panel" aria-label="Sync folder">
+          <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>Sync folder</h2>
           <p style={{ margin: 0, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.55 }}>
-            Mirrors library JSON files into a local folder maintained by your desktop cloud client. MacrosInSync never stores provider credentials.
+            Your libraries are copied to a folder that your cloud app keeps in step between computers. MacrosInSync never asks for a password.
           </p>
 
           <div className="provider-list">
@@ -180,12 +179,12 @@ export function SettingsView({
         )}
 
         {page === "permissions" && (
-        <section className="card-panel" aria-label="Permissions and safety">
+        <section className="card-panel" aria-label="Permissions">
           <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>
-            OS Input & Safety Invariants
+            Permissions
           </h2>
           <p style={{ margin: 0, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.55 }}>
-            Global shortcuts, text playback, and active-window controls rely on native OS permissions.
+            What MacrosInSync needs to type for you and move windows.
           </p>
 
           {isMac ? (
@@ -201,7 +200,7 @@ export function SettingsView({
                     </span>
                   </div>
                   <p style={{ margin: "4px 0 0", fontSize: 11, color: "var(--text-muted)" }}>
-                    Required for CGEvent keyboard injection and window management.
+                    Needed to type text, press keys and move windows.
                   </p>
                 </div>
                 <div style={{ display: "flex", gap: 6 }}>
@@ -226,7 +225,7 @@ export function SettingsView({
                     </span>
                   </div>
                   <p style={{ margin: "4px 0 0", fontSize: 11, color: "var(--text-muted)" }}>
-                    Helps macOS route low-level shortcut listeners across protected apps.
+                    Only needed if shortcuts do not respond in some apps.
                   </p>
                 </div>
                 <button
@@ -242,7 +241,7 @@ export function SettingsView({
             <div className="perm-card">
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <strong style={{ fontSize: 13 }}>Windows SendInput & Window Control</strong>
+                  <strong style={{ fontSize: 13 }}>Typing and window control</strong>
                   <span className="pill mint">Active</span>
                 </div>
                 <p style={{ margin: "4px 0 0", fontSize: 11, color: "var(--text-muted)" }}>
@@ -254,21 +253,15 @@ export function SettingsView({
 
           <div className="invariant-box">
             <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
-              Safety invariants
+              Safety
             </span>
             <div className="invariant-row">
               <ShieldCheck size={15} />
-              <span>Imported macros are inspectable JSON data, not executable scripts.</span>
+              <span>You see every step of an imported macro before adding it.</span>
             </div>
             <div className="invariant-row">
               <ShieldAlert size={15} />
-              <span>Arbitrary shell command execution is disabled by design.</span>
-            </div>
-            <div className="invariant-row">
-              <Monitor size={15} />
-              <span>
-                Window controls use native {isMac ? "CGDisplay / Accessibility" : "Win32 ShowWindow / SetWindowPos"} adapters.
-              </span>
+              <span>Macros can never run programs or commands.</span>
             </div>
           </div>
         </section>

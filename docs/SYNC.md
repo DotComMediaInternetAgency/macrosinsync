@@ -11,7 +11,7 @@ Local libraries live in the application data `libraries/` directory as readable 
 - **Three-way merge**: `sync-base.json`, local to each computer, holds the copy of each library both sides last agreed on. A change or deletion on one side is applied to the other, after a backup. Changes on both sides become a conflict. An edit wins over a deletion.
 - **Safeguards**: files that cannot be parsed (for example half downloaded) are never treated as deletions. A folder with no libraries at all is filled again rather than emptying this computer, so deleting your only library may not propagate. Sync copies stay local.
 - **First connection**: with no history, libraries that differ under the same ID are a conflict, and a new computer's unmodified starter library is added to the folder if it is not there.
-- **Guided conflict review**: When a local and remote library share the same `id` with different content (ignoring `updated_at_ms`), both are retained by creating `<id>-incoming` (`"{name} (sync copy)"`). The **Libraries & Sync Conflicts** view compares macros side-by-side and lets the user resolve via **Keep local**, **Promote sync copy**, or **Keep both**, writing timestamped backups of both files to `backups/` before applying any change.
+- **Guided conflict review**: When a local and remote library share the same `id` with different content (ignoring `updated_at_ms`), both are retained by creating `<id>-incoming` (`"{name} (sync copy)"`). The **Libraries** view compares macros side-by-side and lets the user resolve via **Keep local**, **Promote sync copy**, or **Keep both**, writing timestamped backups of both files to `backups/` before applying any change.
 
 ## Future sync enhancements
 

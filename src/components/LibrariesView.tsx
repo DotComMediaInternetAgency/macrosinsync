@@ -49,7 +49,7 @@ export function LibrariesView({
 
       <div className="section-head" style={{ marginBottom: 0 }}>
         <div className="section-title">
-          <h2>Local & mirrored libraries</h2>
+          <h2>Your libraries</h2>
           <span className="count-badge">{libraries.length}</span>
         </div>
       </div>
@@ -133,7 +133,7 @@ export function LibrariesView({
                   <button
                     type="button"
                     className="icon-button"
-                    title="Export library JSON"
+                    title="Export library"
                     aria-label={`Export ${lib.name}`}
                     onClick={() => onExportLibrary(lib.id)}
                   >
@@ -187,7 +187,7 @@ export function LibrariesView({
         <div className="card-panel" style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <CheckCircle2 size={18} color="var(--mint)" />
           <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-            No sync conflicts detected across your libraries. Conflicting edits from a synced folder appear here as a retained “(sync copy)” for review.
+            No conflicts. If two computers change the same library, both versions show here so you can choose.
           </span>
         </div>
       ) : (

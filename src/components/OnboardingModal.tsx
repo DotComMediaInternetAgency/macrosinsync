@@ -97,17 +97,17 @@ export function OnboardingModal({
           {step === 0 && (
             <div className="onboarding-hero">
               <div className="onboarding-art-frame">
-                <img src={keycapMonogram} alt="Keycap Monogram brand mark" />
+                <img src={keycapMonogram} alt="MacrosInSync keycap" />
                 <span className="onboarding-art-glow" aria-hidden="true" />
               </div>
               <div className="onboarding-copy">
-                <h2 id="onboarding-title">A calm, local-first automation desk</h2>
+                <h2 id="onboarding-title">Your macros, on every computer</h2>
                 <p>
-                  Build readable keyboard and window workflows that stay under your control on macOS and Windows. Every macro is stored as inspectable JSON—no hidden background daemons or arbitrary shell scripts.
+                  Press a shortcut to type text or move windows, on macOS and Windows. Everything stays on your computers, and a macro can never run programs or scripts.
                 </p>
                 <div className="onboarding-chips">
                   <span className="pill mint">
-                    <ShieldCheck size={12} /> Local execution only
+                    <ShieldCheck size={12} /> Stays on your computer
                   </span>
                   <span className="pill">
                     <Command size={12} /> Global shortcuts
@@ -126,9 +126,9 @@ export function OnboardingModal({
                 <img src={macroSequence} alt="Macro Sequence keycaps" />
               </div>
               <div className="onboarding-copy">
-                <h2 id="onboarding-title">Compose sequences, inspect every step</h2>
+                <h2 id="onboarding-title">Build a macro step by step</h2>
                 <p>
-                  Click <strong>+ New macro</strong> anytime to record a modifier shortcut (press <code>Escape</code> to cancel) and stack clear sequential steps. Duplicate shortcuts are flagged before saving.
+                  Click <strong>New macro</strong>, record a shortcut (<code>Escape</code> cancels) and add steps. They run from top to bottom, and you are warned if a shortcut is already taken.
                 </p>
                 <div className="onboarding-demo-steps">
                   <div className="onboarding-demo-row">
@@ -144,7 +144,7 @@ export function OnboardingModal({
                   <div className="onboarding-demo-row">
                     <span className="step-no">03</span>
                     <span>Type text / Window control</span>
-                    <span className="pill mint">Sequential</span>
+                    <span className="pill mint">In order</span>
                   </div>
                 </div>
               </div>
@@ -157,11 +157,11 @@ export function OnboardingModal({
                 <img src={shortcutGrid} alt="Shortcut Grid keycaps" />
               </div>
               <div className="onboarding-copy">
-                <h2 id="onboarding-title">Permissions & multi-display window actions</h2>
+                <h2 id="onboarding-title">Permission to type and move windows</h2>
                 <p>
                   {isMac
-                    ? "On macOS, simulated typing, global shortcuts, and window controls use native CoreGraphics & Accessibility APIs. Enable MacrosInSync under Privacy & Security → Accessibility."
-                    : "On Windows, MacrosInSync uses native Win32 SendInput, EnumDisplayMonitors, ShowWindow, and SetWindowPos—subject to Windows UIPI elevation boundaries."}
+                    ? "macOS asks for your permission before an app can type or move windows. Turn on MacrosInSync under Privacy & Security → Accessibility."
+                    : "On Windows no setup is needed. Macros cannot type into apps running as administrator."}
                 </p>
                 <div className="perm-card" style={{ marginTop: 4 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -175,7 +175,7 @@ export function OnboardingModal({
                         ? permissions.accessibility
                           ? "macOS Accessibility: Granted"
                           : "macOS Accessibility: Action needed"
-                        : "Windows Input & Window Adapter: Ready"}
+                        : "Ready to use on Windows"}
                     </span>
                   </div>
                   {isMac && !permissions.accessibility && (
@@ -195,18 +195,18 @@ export function OnboardingModal({
           {step === 3 && (
             <div className="onboarding-hero">
               <div className="onboarding-art-frame">
-                <img src={keycapMonogram} alt="Keycap Monogram sync mark" />
+                <img src={keycapMonogram} alt="MacrosInSync keycap" />
               </div>
               <div className="onboarding-copy">
                 <h2 id="onboarding-title">Sync through your own cloud folder</h2>
                 <p>
-                  Pick OneDrive, Dropbox, Google Drive, MEGA, or any local folder in <strong>Settings</strong>. Local writes mirror atomically without storing credentials. If two devices edit the same library, both are preserved as a <strong>(sync copy)</strong> with timestamped backups in <strong>Libraries</strong>.
+                  Pick OneDrive, Dropbox, Google Drive, MEGA, or any local folder in <strong>Settings</strong>. No account or password is needed. If two computers change the same library, both versions are kept and you choose one in <strong>Libraries</strong>.
                 </p>
                 <div className="perm-card" style={{ marginTop: 4 }}>
                   <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     {syncPath
                       ? `Connected folder: ${syncPath}`
-                      : "Currently local-only (connect a folder anytime in Settings)."}
+                      : "Not syncing yet. You can choose a folder any time in Settings."}
                   </span>
                   <button
                     type="button"

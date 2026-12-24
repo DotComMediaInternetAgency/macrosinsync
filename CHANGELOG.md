@@ -16,6 +16,10 @@
 - A Test button beside New macro on My Macros to press or click shortcuts and see what answers, and a notice with a Resume button when shortcuts are paused.
 - Each page keeps its actions in the header, small titles above headings are gone, and Settings tabs have icons.
 - Icons on the dashboard figures, range tabs, computer switch, tag filters and action buttons in the editor.
+- Run on a macro opens the Test pop-up, so its text no longer lands in the app's own window.
+- The sidebar shows In Sync, Syncing, Folder offline or Needs attention, and Settings sits below Libraries.
+- A menu bar icon that shows the command symbol.
+- Plainer wording throughout.
 - Import on the Libraries page, renaming of a library's file, deletion of any library with a confirmation and a backup.
 - The Community page is hidden until it has a service behind it.
 - A library id from an imported file is no longer trusted as a file name.
