@@ -28,7 +28,7 @@ interface OnboardingModalProps {
   onRequestPermission: (kind: string) => void;
 }
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 4;
 
 export function OnboardingModal({
   open,
@@ -123,37 +123,6 @@ export function OnboardingModal({
           {step === 1 && (
             <div className="onboarding-hero">
               <div className="onboarding-art-frame">
-                <img src={macroSequence} alt="Macro Sequence keycaps" />
-              </div>
-              <div className="onboarding-copy">
-                <h2 id="onboarding-title">Build a macro step by step</h2>
-                <p>
-                  Click <strong>New macro</strong>, record a shortcut (<code>Escape</code> cancels) and add steps. They run from top to bottom, and you are warned if a shortcut is already taken.
-                </p>
-                <div className="onboarding-demo-steps">
-                  <div className="onboarding-demo-row">
-                    <span className="step-no">01</span>
-                    <span>Press key</span>
-                    <kbd>Cmd+Shift+F</kbd>
-                  </div>
-                  <div className="onboarding-demo-row">
-                    <span className="step-no">02</span>
-                    <span>Wait</span>
-                    <span className="pill">150 ms</span>
-                  </div>
-                  <div className="onboarding-demo-row">
-                    <span className="step-no">03</span>
-                    <span>Type text / Window control</span>
-                    <span className="pill mint">In order</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="onboarding-hero">
-              <div className="onboarding-art-frame">
                 <img src={shortcutGrid} alt="Shortcut Grid keycaps" />
               </div>
               <div className="onboarding-copy">
@@ -192,7 +161,7 @@ export function OnboardingModal({
             </div>
           )}
 
-          {step === 3 && (
+          {step === 2 && (
             <div className="onboarding-hero">
               <div className="onboarding-art-frame">
                 <img src={keycapMonogram} alt="MacrosInSync keycap" />
@@ -223,7 +192,7 @@ export function OnboardingModal({
             </div>
           )}
 
-          {step === 4 && (
+          {step === 3 && (
             <div className="onboarding-hero">
               <div className="onboarding-art-frame">
                 <img src={macroSequence} alt="Macro Sequence run mark" />

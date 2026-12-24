@@ -138,6 +138,7 @@ mod tests {
     #[test]
     fn counts_runs_failures_and_typed_characters_and_drops_old_hours() {
         let m = MacroDef {
+            disabled: false,
             id: "a".into(),
             name: "A".into(),
             actions: vec![Action::TypeText {

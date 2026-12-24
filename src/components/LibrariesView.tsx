@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Edit3, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Edit3, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { ImportPreview, LibraryInfo, SyncConflict, formatRelativeTime } from "../types";
 import { ImportReview } from "./ImportReview";
@@ -183,14 +183,7 @@ export function LibrariesView({
         })}
       </div>
 
-      {conflicts.length === 0 ? (
-        <div className="card-panel" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <CheckCircle2 size={18} color="var(--mint)" />
-          <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-            No conflicts. If two computers change the same library, both versions show here so you can choose.
-          </span>
-        </div>
-      ) : (
+      {conflicts.length > 0 && (
         conflicts.map((conflict) => {
           const diffCount = conflict.differences.filter(
             (d) => d.status !== "unchanged",

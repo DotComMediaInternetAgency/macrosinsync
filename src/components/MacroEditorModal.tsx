@@ -8,6 +8,7 @@ import {
   Plus,
   ShieldCheck,
   Trash2,
+  Upload,
   Type,
   X,
 } from "lucide-react";
@@ -26,6 +27,8 @@ interface MacroEditorModalProps {
   initialLibraryId: string;
   initialMacro: MacroDef | null;
   onClose: () => void;
+  onDelete: (macroId: string) => void;
+  onExport: (macroId: string) => void;
   onSave: (payload: {
     libraryId: string;
     macroId: string | null;
@@ -68,6 +71,8 @@ export function MacroEditorModal({
   initialLibraryId,
   initialMacro,
   onClose,
+  onDelete,
+  onExport,
   onSave,
 }: MacroEditorModalProps) {
   const [libraryId, setLibraryId] = useState(initialLibraryId);
@@ -79,6 +84,7 @@ export function MacroEditorModal({
   const [recording, setRecording] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -94,6 +100,7 @@ export function MacroEditorModal({
     );
     setRecording(false);
     setError(null);
+    setConfirmingDelete(false);
   }, [open, initialLibraryId, initialMacro, libraries]);
 
   useEffect(() => {
@@ -222,7 +229,7 @@ export function MacroEditorModal({
             >
               {libraries.map((lib) => (
                 <option key={lib.id} value={lib.id}>
-                  {lib.name} ({lib.id}.json)
+                  {lib.name}
                 </option>
               ))}
             </select>
@@ -274,7 +281,7 @@ export function MacroEditorModal({
         >
           <div className="recorder-top">
             <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
-              Global shortcut recorder
+              Shortcut
             </span>
             <span>
               {recording
@@ -317,7 +324,7 @@ export function MacroEditorModal({
         <div>
           <div className="section-head" style={{ marginBottom: 8 }}>
             <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
-              Action builder ({actions.length} step{actions.length === 1 ? "" : "s"})
+              Steps ({actions.length} step{actions.length === 1 ? "" : "s"})
             </span>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               <button
@@ -490,17 +497,36 @@ export function MacroEditorModal({
           </div>
         )}
 
-        <div className="detail-footer" style={{ marginTop: 0 }}>
+        {initialMacro?.created_by && (
           <div className="safe-device">
             <ShieldCheck size={15} />
             <span>
-              {initialMacro?.created_by
-                ? `Made on ${initialMacro.created_by}`
-                : "Runs on this device"}
-              {initialMacro?.updated_by && ` · edited on ${initialMacro.updated_by}`} ·{" "}
-              {actions.length} step
-              {actions.length === 1 ? "" : "s"} reviewed
+              Made on {initialMacro.created_by}
+              {initialMacro.updated_by && ` · edited on ${initialMacro.updated_by}`}
             </span>
+          </div>
+        )}
+
+        <div className="detail-footer" style={{ marginTop: 0 }}>
+          <div className="alert-actions">
+            {initialMacro && (
+              <>
+                <button
+                  type="button"
+                  className="danger-btn"
+                  onClick={() => {
+                    if (!confirmingDelete) return setConfirmingDelete(true);
+                    onDelete(initialMacro.id);
+                    onClose();
+                  }}
+                >
+                  <Trash2 size={14} /> {confirmingDelete ? "Confirm delete" : "Delete"}
+                </button>
+                <button type="button" className="secondary" onClick={() => onExport(initialMacro.id)}>
+                  <Upload size={14} /> Export
+                </button>
+              </>
+            )}
           </div>
           <div className="alert-actions">
             <button type="button" className="secondary" onClick={onClose}>

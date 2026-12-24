@@ -1330,7 +1330,7 @@ kbd,
 
 .field textarea {
   resize: vertical;
-  min-height: 64px;
+  min-height: 140px;
   font-family: var(--mono);
   font-size: 12px;
 }
@@ -2092,12 +2092,51 @@ body:has(.tray-panel) {
   gap: 8px;
 }
 .macro-row-wrap .macro-row {
-  padding-right: 184px;
+  padding-right: 272px;
+}
+.macro-row-wrap.off .macro-row {
+  opacity: 0.55;
+}
+.macro-preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.macro-row-left,
+.macro-summary {
+  min-width: 0;
+}
+.switch {
+  position: absolute;
+  top: 29px;
+  right: 14px;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-inset);
+  cursor: pointer;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch[aria-checked="true"]::after {
+  transform: translateX(14px);
+  background: var(--mint);
 }
 .macro-row-actions {
   position: absolute;
   top: 22px;
-  right: 12px;
+  right: 62px;
   display: flex;
   gap: 6px;
   opacity: 0;

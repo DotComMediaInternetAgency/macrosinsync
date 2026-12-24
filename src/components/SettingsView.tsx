@@ -58,6 +58,9 @@ interface SettingsViewProps {
   onSetUpdateSettings: (check: boolean, install: boolean) => void;
 }
 
+/** A path with the home folder written as ~. */
+const shortPath = (path: string) => path.replace(/^(\/Users\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/, "~");
+
 export function SettingsView({
   page,
   onSelectPage,
@@ -131,7 +134,9 @@ export function SettingsView({
                         <span className="pill warning">Read-only</span>
                       )}
                     </div>
-                    <small>{p.path ?? `No local ${p.label} directory detected`}</small>
+                    <small title={p.path ?? undefined}>
+                      {p.path ? shortPath(p.path) : `No local ${p.label} folder found`}
+                    </small>
                   </div>
                   {p.exists &&
                     (inUse ? (
@@ -251,19 +256,6 @@ export function SettingsView({
             </div>
           )}
 
-          <div className="invariant-box">
-            <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
-              Safety
-            </span>
-            <div className="invariant-row">
-              <ShieldCheck size={15} />
-              <span>You see every step of an imported macro before adding it.</span>
-            </div>
-            <div className="invariant-row">
-              <ShieldAlert size={15} />
-              <span>Macros can never run programs or commands.</span>
-            </div>
-          </div>
         </section>
         )}
 

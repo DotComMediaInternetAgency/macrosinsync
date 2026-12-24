@@ -31,6 +31,9 @@ pub struct MacroDef {
     pub tags: Vec<String>,
     #[serde(default)]
     pub actions: Vec<Action>,
+    /// Switched off: its shortcut is not registered and the panel hides it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub disabled: bool,
     /// Device names; absent on macros made before they were recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_by: Option<String>,
@@ -512,6 +515,7 @@ mod tests {
 
     fn sample_macro(id: &str, name: &str, hotkey: &str) -> MacroDef {
         MacroDef {
+            disabled: false,
             created_by: None,
             updated_by: None,
             id: id.into(),
@@ -536,6 +540,15 @@ mod tests {
             macros,
             source: "local".into(),
         }
+    }
+
+    #[test]
+    fn only_a_switched_off_macro_says_so_in_the_file() {
+        let mut m = sample_macro("m", "Macro", "");
+        assert!(!serde_json::to_string(&m).unwrap().contains("disabled"));
+        m.disabled = true;
+        let json = serde_json::to_string(&m).unwrap();
+        assert!(serde_json::from_str::<MacroDef>(&json).unwrap().disabled);
     }
 
     #[test]

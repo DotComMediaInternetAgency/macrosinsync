@@ -57,7 +57,7 @@ export function TrayPanel() {
   }, [load]);
 
   const macros: MacroDef[] = useMemo(
-    () => (snapshot?.libraries ?? []).filter((l) => !l.id.endsWith("-incoming")).flatMap((l) => l.macros),
+    () => (snapshot?.libraries ?? []).filter((l) => !l.id.endsWith("-incoming")).flatMap((l) => l.macros).filter((m) => !m.disabled),
     [snapshot],
   );
 
@@ -88,7 +88,7 @@ export function TrayPanel() {
     <main className="tray-panel">
       <header>
         <div>
-          <h1>Text Macros</h1>
+          <h1>MacrosInSync</h1>
           <small>{paused ? "Shortcuts paused" : "Global shortcuts active"}</small>
         </div>
         <div>
@@ -98,13 +98,6 @@ export function TrayPanel() {
           <small className={allowed ? "" : "warn"}>{allowed ? "Typing allowed" : "Needs Accessibility"}</small>
         </div>
       </header>
-
-      <Meter
-        title="Shortcuts ready"
-        value={`${macros.length ? Math.round((ready / macros.length) * 100) : 0}%`}
-        share={macros.length ? ready / macros.length : 0}
-        note={`${ready} of ${macros.length} macros have a working shortcut`}
-      />
 
       <div className="segmented" role="group" aria-label="Which computers">
         <button type="button" aria-pressed={everywhere} onClick={() => setEverywhere(true)}>

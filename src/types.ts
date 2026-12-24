@@ -15,6 +15,8 @@ export interface MacroDef {
   hotkey: string;
   tags: string[];
   actions: Action[];
+  /** Switched off: no shortcut and not in the menu bar panel. */
+  disabled?: boolean;
   created_by?: string;
   updated_by?: string;
 }

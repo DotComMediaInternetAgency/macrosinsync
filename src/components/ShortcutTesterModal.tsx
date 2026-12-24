@@ -104,7 +104,7 @@ export function ShortcutTesterModal({ libraries, runMacroId, paused, onResume, o
         <div className="tester-keys">
           {macros.map((m) => (
             <button key={m.id} type="button" className="secondary" onClick={() => run(m)}>
-              <kbd>{m.hotkey || "No shortcut"}</kbd> {m.name}
+              <kbd>{m.disabled ? "Off" : m.hotkey || "No shortcut"}</kbd> {m.name}
             </button>
           ))}
         </div>

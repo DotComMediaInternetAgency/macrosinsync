@@ -345,18 +345,20 @@ fn starter_library() -> Library {
             MacroDef {
                 created_by: None,
                 updated_by: None,
-                id: "focus".into(),
-                name: "Focus session".into(),
-                description: "Type a short focus check-in line at the current cursor.".into(),
-                hotkey: "Ctrl+Alt+F".into(),
-                tags: vec!["workflow".into(), "focus".into()],
+                disabled: false,
+                id: "signoff".into(),
+                name: "Email sign-off".into(),
+                description: "Types a closing line for an email.".into(),
+                hotkey: "Ctrl+Alt+S".into(),
+                tags: vec!["email".into()],
                 actions: vec![Action::TypeText {
-                    text: "Focus mode is ready.".into(),
+                    text: "Best regards,".into(),
                 }],
             },
             MacroDef {
                 created_by: None,
                 updated_by: None,
+                disabled: false,
                 id: "window-max".into(),
                 name: "Maximize active window".into(),
                 description: "Expand the active window to fill its current display.".into(),
@@ -369,6 +371,7 @@ fn starter_library() -> Library {
             MacroDef {
                 created_by: None,
                 updated_by: None,
+                disabled: false,
                 id: "window-next".into(),
                 name: "Move to next display".into(),
                 description: "Move the active window onto the next connected monitor.".into(),
@@ -557,7 +560,7 @@ fn refresh_hotkeys(app: &AppHandle) {
                 .flat_map(|l| {
                     l.macros
                         .iter()
-                        .filter(|m| !m.hotkey.is_empty())
+                        .filter(|m| !m.disabled && !m.hotkey.is_empty())
                         .map(|m| (format!("{}.json", l.id), m.hotkey.clone()))
                 })
                 .collect()
@@ -957,6 +960,7 @@ fn save_macro(
         hotkey: normalized_hotkey.clone(),
         tags: clean_tags,
         actions,
+        disabled: false,
         created_by: None,
         updated_by: None,
     };
@@ -981,7 +985,12 @@ fn save_macro(
         })
         .unwrap_or_default();
 
-    if !normalized_hotkey.is_empty() && normalized_hotkey != previous_hotkey {
+    let off = libs
+        .iter()
+        .flat_map(|l| l.macros.iter())
+        .any(|m| Some(m.id.as_str()) == macro_id.as_deref() && m.disabled);
+    candidate.disabled = off;
+    if !off && !normalized_hotkey.is_empty() && normalized_hotkey != previous_hotkey {
         register_hotkey_safe(&app, &normalized_hotkey)?;
     }
 
@@ -1092,6 +1101,63 @@ fn create_macro(
         app,
         state,
     )
+}
+
+/// Switches a macro's shortcut and panel entry on or off.
+#[tauri::command]
+fn set_macro_enabled(
+    macro_id: String,
+    enabled: bool,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Snapshot, String> {
+    let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
+    let library = libs
+        .iter_mut()
+        .find(|l| l.macros.iter().any(|m| m.id == macro_id))
+        .ok_or("Macro not found.")?;
+    for m in library.macros.iter_mut().filter(|m| m.id == macro_id) {
+        m.disabled = !enabled;
+    }
+    library.updated_at_ms = Some(now_millis());
+    write_state_library(&state, library)?;
+    drop(libs);
+    after_change(&app);
+    refresh_hotkeys(&app);
+    Ok(snapshot(&state))
+}
+
+/// Adds a copy below the original, without its shortcut.
+#[tauri::command]
+fn duplicate_macro(
+    macro_id: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Snapshot, String> {
+    let mut libs = state.libraries.lock().map_err(|e| e.to_string())?;
+    let library = libs
+        .iter_mut()
+        .find(|l| l.macros.iter().any(|m| m.id == macro_id))
+        .ok_or("Macro not found.")?;
+    let position = library
+        .macros
+        .iter()
+        .position(|m| m.id == macro_id)
+        .ok_or("Macro not found.")?;
+    let mut copy = library.macros[position].clone();
+    copy.id = slug("macro");
+    copy.name = format!("{} copy", copy.name);
+    copy.hotkey.clear();
+    copy.disabled = false;
+    copy.created_by = Some(state.driver.device_name());
+    copy.updated_by = None;
+    validate_macro(&copy)?;
+    library.macros.insert(position + 1, copy);
+    library.updated_at_ms = Some(now_millis());
+    write_state_library(&state, library)?;
+    drop(libs);
+    after_change(&app);
+    Ok(snapshot(&state))
 }
 
 #[tauri::command]
@@ -1351,6 +1417,7 @@ async fn export_macro(
         .ok_or("Macro not found")?;
     // A shared file should not name the owner's computers.
     let m = MacroDef {
+        disabled: false,
         created_by: None,
         updated_by: None,
         ..m
@@ -1660,6 +1727,8 @@ fn confirm_import_library(
     libs.push(lib);
     drop(libs);
     after_change(&app);
+    // Registers only what is switched on.
+    refresh_hotkeys(&app);
     Ok(snapshot(&state))
 }
 
@@ -2226,6 +2295,8 @@ pub fn run() {
             save_macro,
             create_macro,
             delete_macro,
+            duplicate_macro,
+            set_macro_enabled,
             append_text_action,
             set_macro_hotkey,
             run_macro,

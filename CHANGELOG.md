@@ -16,6 +16,9 @@
 - A Test button beside New macro on My Macros to press or click shortcuts and see what answers, and a notice with a Resume button when shortcuts are paused.
 - Each page keeps its actions in the header, small titles above headings are gone, and Settings tabs have icons.
 - Icons on the dashboard figures, range tabs, computer switch, tag filters and action buttons in the editor.
+- Switch a macro off without deleting it, and duplicate macros.
+- Macro rows show the start of their text; the editor has Delete, Export and a larger text box.
+- Simpler starter macro, shorter guide, tidier Dashboard, Settings, Libraries and menu bar panel.
 - Run on a macro opens the Test pop-up, so its text no longer lands in the app's own window.
 - The sidebar shows In Sync, Syncing, Folder offline or Needs attention, and Settings sits below Libraries.
 - A menu bar icon that shows the command symbol.

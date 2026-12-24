@@ -43,3 +43,7 @@ Libraries are versioned JSON objects (`schema_version: 1`) with a stable ID, dis
 ## Device names
 
 A macro may carry `created_by` and `updated_by`, the name of the computer that made it and last changed it. Both are optional and absent on older macros. Exported macros and libraries leave them out.
+
+## Switched-off macros
+
+`"disabled": true` on a macro keeps it in the library but releases its shortcut and hides it from the menu bar panel. The field is left out while a macro is on. A switched-off macro still reserves its shortcut.

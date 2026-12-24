@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Command,
+  Copy,
   Edit3,
   Layers,
   Monitor,
@@ -18,6 +19,7 @@ import {
   LoadIssue,
   MacroDef,
   PermissionsStatus,
+  actionTitle,
 } from "../types";
 
 interface MacroWorkspaceProps {
@@ -29,6 +31,8 @@ interface MacroWorkspaceProps {
   onDeleteMacro: (macroId: string) => void;
   onRunMacro: (macroId: string) => void;
   onExportMacro: (macroId: string) => void;
+  onDuplicateMacro: (macroId: string) => void;
+  onSetMacroEnabled: (macroId: string, enabled: boolean) => void;
   onImportLibrary: () => void;
   permissions: PermissionsStatus;
   onOpenPermissionSettings: (kind: string) => void;
@@ -37,6 +41,12 @@ interface MacroWorkspaceProps {
   onClearRunError: () => void;
   syncError: string | null;
   loadIssues: LoadIssue[];
+}
+
+/** The start of what a macro types, or its step names. */
+function preview(macro: MacroDef) {
+  const text = macro.actions.find((a) => a.kind === "type_text");
+  return text?.kind === "type_text" && text.text.trim() ? text.text : macro.actions.map(actionTitle).join(", ");
 }
 
 export function MacroWorkspace({
@@ -48,6 +58,8 @@ export function MacroWorkspace({
   onDeleteMacro,
   onRunMacro,
   onExportMacro,
+  onDuplicateMacro,
+  onSetMacroEnabled,
   onImportLibrary,
   permissions,
   onOpenPermissionSettings,
@@ -273,7 +285,6 @@ export function MacroWorkspace({
                       {library.name}
                       {library.source === "imported" ? " · Imported" : ""}
                     </span>
-                    <span className="mono">{library.id}.json</span>
                   </div>
                   <div className="macro-list">
                     {items.map((m) => {
@@ -281,7 +292,7 @@ export function MacroWorkspace({
                         (a) => a.kind === "window_action",
                       );
                       return (
-                        <div key={m.id} className="macro-row-wrap">
+                        <div key={m.id} className={`macro-row-wrap ${m.disabled ? "off" : ""}`}>
                           <button
                             type="button"
                             className="macro-row"
@@ -301,11 +312,9 @@ export function MacroWorkspace({
                               <div className="macro-summary">
                                 <div className="macro-title-line">
                                   <b>{m.name}</b>
+                                  {m.disabled && <span className="pill">Off</span>}
                                 </div>
-                                <p>
-                                  {m.description ||
-                                    `${m.actions.length} step${m.actions.length === 1 ? "" : "s"}`}
-                                </p>
+                                <p className="macro-preview">{m.description || preview(m)}</p>
                                 {m.tags.length > 0 && (
                                   <div className="tags">
                                     {m.tags.map((t) => (
@@ -345,6 +354,15 @@ export function MacroWorkspace({
                             <button
                               type="button"
                               className="icon-button"
+                              title={`Duplicate ${m.name}`}
+                              aria-label={`Duplicate ${m.name}`}
+                              onClick={() => onDuplicateMacro(m.id)}
+                            >
+                              <Copy size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-button"
                               title={`Export ${m.name}`}
                               aria-label={`Export ${m.name}`}
                               onClick={() => onExportMacro(m.id)}
@@ -361,6 +379,15 @@ export function MacroWorkspace({
                               <Trash2 size={15} />
                             </button>
                           </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={!m.disabled}
+                            aria-label={`${m.name} on`}
+                            title={m.disabled ? "Off: its shortcut does nothing" : "On"}
+                            className="switch"
+                            onClick={() => onSetMacroEnabled(m.id, !!m.disabled)}
+                          />
                           {confirmDeleteId === m.id && (
                             <div
                               className="alert-banner warning"
@@ -369,7 +396,7 @@ export function MacroWorkspace({
                             >
                               <div>
                                 <strong>Delete "{m.name}"?</strong>
-                                <p>This removes its shortcut and updates {library.id}.json.</p>
+                                <p>This removes the macro and its shortcut.</p>
                               </div>
                               <div className="alert-actions">
                                 <button
@@ -401,12 +428,6 @@ export function MacroWorkspace({
             </div>
           )}
 
-          <div className="list-footer">
-            <span>
-              {flatMacros.length} macro{flatMacros.length === 1 ? "" : "s"} across{" "}
-              {libraries.length} librar{libraries.length === 1 ? "y" : "ies"}
-            </span>
-          </div>
         </section>
     </>
   );

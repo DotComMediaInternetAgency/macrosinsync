@@ -42,12 +42,12 @@ const demoLibraries: LibraryInfo[] = [
     source: "local",
     macros: [
       {
-        id: "focus",
-        name: "Focus session",
-        description: "Type a short focus check-in line at the current cursor.",
-        hotkey: "Ctrl+Alt+F",
-        tags: ["workflow", "focus"],
-        actions: [{ kind: "type_text", text: "Focus mode is ready." }],
+        id: "signoff",
+        name: "Email sign-off",
+        description: "Types a closing line for an email.",
+        hotkey: "Ctrl+Alt+S",
+        tags: ["email"],
+        actions: [{ kind: "type_text", text: "Best regards," }],
       },
       {
         id: "window-max",
@@ -465,6 +465,12 @@ export default function App() {
               onExportMacro={(macroId) =>
                 void runCommand("export_macro", { macroId }, "Macro exported")
               }
+              onDuplicateMacro={(macroId) =>
+                void runCommand("duplicate_macro", { macroId }, "Macro duplicated")
+              }
+              onSetMacroEnabled={(macroId, enabled) =>
+                void runCommand("set_macro_enabled", { macroId, enabled })
+              }
               onImportLibrary={() => void handleInspectImport()}
               permissions={snapshot.permissions}
               onOpenPermissionSettings={(kind) =>
@@ -585,7 +591,9 @@ export default function App() {
         libraries={snapshot.libraries}
         initialLibraryId={editorState.libraryId}
         initialMacro={editorState.macro}
-        onClose={() => setEditorState((s) => ({ ...s, open: false }))}
+        onDelete={(macroId) => void runCommand("delete_macro", { macroId }, "Macro deleted")}
+          onExport={(macroId) => void runCommand("export_macro", { macroId }, "Macro exported")}
+          onClose={() => setEditorState((s) => ({ ...s, open: false }))}
         onSave={handleSaveMacro}
       />
 
