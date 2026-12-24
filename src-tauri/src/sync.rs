@@ -12,11 +12,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::{normalize_hotkey, plan_sync, same_content, Library, LoadIssue, SyncStep};
 use crate::stats::DeviceStats;
+use crate::vault::{self, Key};
 use crate::{backup_library, library_file_path, load_libraries_checked, write_library};
 
 const INCOMING: &str = "-incoming";
 const COPY_NAME: &str = " (sync copy)";
 const STATS_DIR: &str = "stats";
+const SEALED: &str = "enc";
 const MAX_STATS_BYTES: u64 = 5 * 1024 * 1024;
 
 #[derive(Default, Serialize, Deserialize)]
@@ -55,31 +57,95 @@ fn save_base(root: &Path, base: &SyncBase) -> Result<(), String> {
     fs::rename(temporary, path).map_err(|e| e.to_string())
 }
 
-/// Publishes this computer's counts. Each computer writes only its own file.
-pub fn publish_stats(folder: &Path, stats: &DeviceStats) -> Result<(), String> {
-    let directory = folder.join(STATS_DIR);
-    fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
-    crate::stats::write_atomically(&directory.join(format!("{}.json", stats.device_id)), stats)
+fn stats_context(id: &str) -> String {
+    format!("stats/{id}")
 }
 
-/// The other computers' counts. A file still downloading is left out.
-pub fn other_stats(folder: &Path, own_id: &str) -> Vec<DeviceStats> {
+fn read_stats(path: &Path, key: Option<&Key>) -> Option<DeviceStats> {
+    if fs::metadata(path).ok()?.len() > MAX_STATS_BYTES {
+        return None;
+    }
+    let mut bytes = fs::read(path).ok()?;
+    if path.extension().is_some_and(|e| e == SEALED) {
+        let id = path.file_stem()?.to_str()?;
+        bytes = vault::open(key?, &stats_context(id), &bytes).ok()?;
+    }
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// Publishes this computer's counts, encrypted when there is a key. Each
+/// computer writes and removes only its own files.
+pub fn publish_stats(folder: &Path, stats: &DeviceStats, key: Option<&Key>) -> Result<(), String> {
+    let directory = folder.join(STATS_DIR);
+    fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+    let plain = directory.join(format!("{}.json", stats.device_id));
+    let sealed = directory.join(format!("{}.{SEALED}", stats.device_id));
+    let (target, other) = match key {
+        Some(_) => (&sealed, &plain),
+        None => (&plain, &sealed),
+    };
+    let bytes = serde_json::to_vec(stats).map_err(|e| e.to_string())?;
+    let unchanged = read_stats(target, key)
+        .and_then(|old| serde_json::to_vec(&old).ok())
+        .is_some_and(|old| old == bytes);
+    if !unchanged {
+        let written = match key {
+            Some(key) => vault::seal(key, &stats_context(&stats.device_id), &bytes)?,
+            None => bytes,
+        };
+        let temporary = target.with_extension("tmp");
+        fs::write(&temporary, written).map_err(|e| e.to_string())?;
+        fs::rename(temporary, target).map_err(|e| e.to_string())?;
+    }
+    // The old copy goes only once the new one reads back.
+    if read_stats(target, key).is_none() {
+        return Err("The new statistics file could not be read back.".into());
+    }
+    remove_file_if_present(other.clone())
+}
+
+fn stats_files(folder: &Path, extension: &str) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(folder.join(STATS_DIR)) else {
         return Vec::new();
     };
     entries
         .flatten()
         .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|e| e == "json"))
-        .filter(|path| fs::metadata(path).is_ok_and(|m| m.len() <= MAX_STATS_BYTES))
-        .filter_map(|path| fs::read(path).ok())
-        .filter_map(|bytes| serde_json::from_slice::<DeviceStats>(&bytes).ok())
-        .filter(|stats| stats.device_id != own_id)
-        .map(|mut stats| {
-            crate::stats::fill_totals(&mut stats);
-            stats
-        })
+        .filter(|path| path.extension().is_some_and(|e| e == extension))
         .collect()
+}
+
+pub fn has_encrypted_stats(folder: &Path) -> bool {
+    !stats_files(folder, SEALED).is_empty()
+}
+
+pub fn opens_any_stats(folder: &Path, key: &Key) -> bool {
+    stats_files(folder, SEALED)
+        .iter()
+        .any(|path| read_stats(path, Some(key)).is_some())
+}
+
+/// The other computers' counts, and how many are encrypted with a key this
+/// computer does not have. A file still downloading is left out.
+pub fn other_stats(folder: &Path, own_id: &str, key: Option<&Key>) -> (Vec<DeviceStats>, usize) {
+    let mut devices: BTreeMap<String, DeviceStats> = BTreeMap::new();
+    let mut locked = 0;
+    // Encrypted last, so it wins over a plain file left from before.
+    let plain = stats_files(folder, "json");
+    for path in plain.into_iter().chain(stats_files(folder, SEALED)) {
+        if path.file_stem().is_some_and(|stem| stem == own_id) {
+            continue;
+        }
+        match read_stats(&path, key) {
+            Some(mut stats) if stats.device_id != own_id => {
+                crate::stats::fill_totals(&mut stats);
+                devices.insert(stats.device_id.clone(), stats);
+            }
+            None if path.extension().is_some_and(|e| e == SEALED) => locked += 1,
+            _ => {}
+        }
+    }
+    (devices.into_values().collect(), locked)
 }
 
 pub fn clear_base(root: &Path) {
@@ -314,6 +380,27 @@ pub fn reconcile(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encrypting_replaces_only_this_computers_plain_file() {
+        let folder = std::env::temp_dir().join(format!("mis-stats-{}", std::process::id()));
+        let stats = |id: &str| DeviceStats {
+            device_id: id.into(),
+            device_name: "Studio".into(),
+            ..DeviceStats::default()
+        };
+        publish_stats(&folder, &stats("mine"), None).unwrap();
+        publish_stats(&folder, &stats("other"), None).unwrap();
+        let key = vault::new_key();
+        publish_stats(&folder, &stats("mine"), Some(&key)).unwrap();
+
+        let directory = folder.join(STATS_DIR);
+        assert!(!directory.join("mine.json").exists());
+        assert!(directory.join("other.json").exists());
+        assert_eq!(other_stats(&folder, "other", Some(&key)).0.len(), 1);
+        assert_eq!(other_stats(&folder, "other", None).1, 1);
+        fs::remove_dir_all(folder).unwrap();
+    }
 
     struct Computer {
         root: PathBuf,

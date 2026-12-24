@@ -62,7 +62,7 @@ export function summarize(report: StatsReport, days: number, now = new Date()) {
   return { daily, runs, failures, chars, macros: ranked(macros).slice(0, 8), devices: ranked(devices) };
 }
 
-function Bars({ rows, unit, empty }: { rows: Row[]; unit: string; empty: string }) {
+export function Bars({ rows, unit, empty }: { rows: Row[]; unit: string; empty: string }) {
   if (rows.length === 0) return <p className="chart-empty">{empty}</p>;
   const max = Math.max(...rows.map((row) => row.value));
   return (

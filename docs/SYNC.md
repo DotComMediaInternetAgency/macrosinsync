@@ -25,6 +25,18 @@ The library holds the shared shortcut. A computer's own shortcut or on/off choic
 
 Each computer keeps its counts in `stats.json` in app data and publishes them to `stats/<device id>.json` in the sync folder. A computer writes only its own file, so there are no conflicts; the Dashboard adds the files together. A file holds the computer's name, macro ids and names, per hour the runs, failures and characters typed, for 400 days, and all-time totals per macro. It never holds macro text. Disconnecting the folder leaves the files there.
 
+The local `stats.json` is the master copy: it is never encrypted or removed, so a lost key cannot lose history. It is copied once to `stats.before-encryption.json`, and an unreadable one is set aside rather than overwritten.
+
+### Encryption
+
+With encryption on (Settings → Sync), a computer writes `stats/<device id>.enc` and removes its own `.json` only after the new file reads back. It never touches another computer's files; each switches over when the key is entered there. With the key missing, nothing is written rather than falling back to plain text. Turning it on without a folder applies when one is connected. Libraries are not encrypted.
+
+## Team statistics
+
+A team is a `team` folder, created inside the sync folder and shareable on its own, plus a random key given out as a `mis-team-` invite code. Each computer writes only `team/<random id>.mis`: a chosen name and, per UTC day, runs, failures and characters typed. Macro names are included only if the member opts in; macro text never. Computers using one name are counted as one person. **Leave** removes this computer's file and key.
+
+Every member holds the same key, so anyone with the key and the folder can read all of it, and could forge another member's file. Removing someone means making a new team, and what they saw stays seen. The cloud provider still sees file sizes and times.
+
 ## Renaming and deleting libraries
 
 Renaming a library's file changes its `id`. Sync sees the old file removed and a new one added, so other computers follow. A rename is refused while that library has a conflict or the new file name is taken. Deleting a library saves a copy under `backups/` first, and deleting the only one leaves an empty library so the folder is never emptied.

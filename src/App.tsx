@@ -3,11 +3,14 @@ import { listen } from "@tauri-apps/api/event";
 import {
   Cloud,
   Download,
+  Eye,
   FolderPlus,
   HelpCircle,
   Keyboard,
+  LogOut,
   Plus,
   RefreshCw,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -19,6 +22,7 @@ import { OnboardingModal } from "./components/OnboardingModal";
 import { SettingsPage, SettingsView } from "./components/SettingsView";
 import { DashboardView, Range, RangeTabs } from "./components/DashboardView";
 import { Sidebar } from "./components/Sidebar";
+import { CommunityView, TeamDialog, useSharing } from "./components/Sharing";
 import { applyTheme } from "./themes";
 import { UpdateBanner, useUpdateStatus } from "./components/UpdateBanner";
 import {
@@ -113,6 +117,10 @@ const TAB_HEADERS: Record<
     title: "My Macros",
     subtitle: "Shortcuts that type and control windows, on all your computers.",
   },
+  Community: {
+    title: "Community",
+    subtitle: "Your team's encrypted statistics.",
+  },
   Libraries: {
     title: "Libraries",
     subtitle:
@@ -136,6 +144,8 @@ export default function App() {
   const update = useUpdateStatus();
   const [syncing, setSyncing] = useState(false);
   const [days, setDays] = useState<Range>(30);
+  const [sharing, reloadSharing] = useSharing();
+  const [teamDialog, setTeamDialog] = useState<TeamDialog | null>(null);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
 
   // Open when set; a macro id also runs that macro inside the pop-up.
@@ -401,6 +411,20 @@ export default function App() {
                   </button>
                 </>
               )}
+              {tab === "Community" && sharing.team && (
+                <>
+                  <RangeTabs days={days} onChange={setDays} />
+                  <button type="button" className="secondary" onClick={() => setTeamDialog("share")}>
+                    <Eye size={15} /> Sharing
+                  </button>
+                  <button type="button" className="secondary" onClick={() => setTeamDialog("leave")}>
+                    <LogOut size={15} /> Leave
+                  </button>
+                  <button type="button" className="primary" onClick={() => setTeamDialog("invite")}>
+                    <UserPlus size={15} /> Invite
+                  </button>
+                </>
+              )}
               {tab === "Libraries" && (
                 <>
                   <button type="button" className="secondary" onClick={() => void handleInspectImport()}>
@@ -449,6 +473,17 @@ export default function App() {
 
           {tab === "Dashboard" && (
             <DashboardView days={days} libraries={snapshot.libraries} synced={Boolean(snapshot.sync_path)} />
+          )}
+
+          {tab === "Community" && (
+            <CommunityView
+              status={sharing}
+              reloadStatus={reloadSharing}
+              synced={Boolean(snapshot.sync_path)}
+              days={days}
+              dialog={teamDialog}
+              onDialog={setTeamDialog}
+            />
           )}
 
           {tab === "My Macros" && (

@@ -6,6 +6,11 @@
 
 - A shortcut can be changed for this computer only, while the macro stays in sync.
 - Numpad keys can be used in shortcuts, separate from the number row.
+- Statistics shared between your computers can be encrypted, under Settings → Sync.
+- A Community page shows a team's encrypted statistics, from a `team` folder you can share on its own.
+
+Your statistics history is kept, and copied once to `stats.before-encryption.json` in app data.
+Computers still on 0.1.0 cannot read encrypted statistics.
 
 ### Changed
 

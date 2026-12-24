@@ -2171,6 +2171,19 @@ body:has(.tray-panel) {
   color: var(--text-muted);
 }
 
+.dialog-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--warning);
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 .dialog-form {
   display: flex;
   flex-direction: column;

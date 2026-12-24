@@ -19,6 +19,7 @@ import {
 } from "../types";
 import { THEMES, ThemeId } from "../themes";
 import { describeUpdate } from "./UpdateBanner";
+import { EncryptionCard } from "./Sharing";
 
 const PAGES = [
   ["general", "General", SlidersHorizontal],
@@ -185,6 +186,8 @@ export function SettingsView({
           </div>
         </section>
         )}
+
+        {page === "sync" && <EncryptionCard synced={Boolean(syncPath)} />}
 
         {page === "permissions" && (
         <section className="card-panel" aria-label="Permissions">

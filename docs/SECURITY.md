@@ -20,3 +20,9 @@ Updates are downloaded from this project's GitHub releases over HTTPS and instal
 ## Computer names in synced files
 
 Synced libraries and statistics include your computers' names. Exported files do not include them.
+
+## Encrypted statistics
+
+Statistics that leave the computer can be sealed with XChaCha20-Poly1305 under random 256-bit keys, one for your own computers and a separate one for a team. Keys are kept in the macOS Keychain or Windows Credential Manager, never in app data or the sync folder. The file name is authenticated, so a renamed copy is rejected. Members of a team are trusted equally: there are no per-member signatures. See [Sync](SYNC.md#team-statistics).
+
+Anyone who can write to your sync folder can change your macros, and those run on your computer. Share only the `team` subfolder with a team.

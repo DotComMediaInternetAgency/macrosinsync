@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Settings2,
   FolderOpen,
+  Users,
 } from "lucide-react";
 import logoMark from "../../brand/logo-mark-dark.png";
 import { NavTab, formatRelativeTime } from "../types";
@@ -79,6 +80,16 @@ export function Sidebar({
           >
             <Command />
             <span>My Macros</span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeTab === "Community" ? "active" : ""}`}
+            onClick={() => onSelectTab("Community")}
+            aria-current={activeTab === "Community" ? "page" : undefined}
+          >
+            <Users />
+            <span>Community</span>
           </button>
 
           <button

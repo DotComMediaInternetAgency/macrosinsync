@@ -3,9 +3,12 @@ mod model;
 mod notify;
 mod panel;
 mod platform;
+mod sharing;
 mod stats;
 mod sync;
+mod team;
 mod update;
+mod vault;
 
 use std::{
     collections::BTreeMap,
@@ -131,6 +134,7 @@ struct AppState {
     shortcut_issues: Mutex<Vec<LoadIssue>>,
     overrides: Mutex<local::Overrides>,
     overrides_issue: Option<LoadIssue>,
+    sharing: sharing::Sharing,
 }
 
 /// The libraries as they behave on this computer.
@@ -500,7 +504,7 @@ fn sync_folder(app: &AppHandle) -> Result<(), String> {
         },
     )?;
     if let Ok(stats) = state.stats.lock() {
-        publish_stats(&state, &stats);
+        sharing::publish(&state, &stats);
     }
     if outcome.local_changed {
         refresh_hotkeys(app);
@@ -1302,7 +1306,7 @@ fn record_run(app: &AppHandle, m: &MacroDef, ok: bool) {
     if let Err(error) = stats::save(&state.root, &stats) {
         eprintln!("MacrosInSync: could not save statistics: {error}");
     }
-    publish_stats(&state, &stats);
+    sharing::publish(&state, &stats);
     update_tooltip(app, &stats);
     let _ = app.emit("stats-updated", ());
 }
@@ -1379,15 +1383,6 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
-fn publish_stats(state: &AppState, stats: &stats::DeviceStats) {
-    let folder = state.sync_path.lock().ok().and_then(|path| path.clone());
-    if let Some(folder) = folder.filter(|f| f.is_dir() && *f != state.root) {
-        if let Err(error) = sync::publish_stats(&folder, stats) {
-            eprintln!("MacrosInSync: could not sync statistics: {error}");
-        }
-    }
-}
-
 #[derive(Serialize)]
 struct StatsReport {
     device_id: String,
@@ -1398,7 +1393,10 @@ struct StatsReport {
 async fn get_stats(state: State<'_, AppState>) -> Result<StatsReport, String> {
     let own = state.stats.lock().map_err(|e| e.to_string())?.clone();
     let folder = state.sync_path.lock().map_err(|e| e.to_string())?.clone();
-    let mut devices = folder.map_or_else(Vec::new, |f| sync::other_stats(&f, &own.device_id));
+    let key = state.sharing.stats_key();
+    let mut devices = folder.map_or_else(Vec::new, |f| {
+        sync::other_stats(&f, &own.device_id, key.as_ref()).0
+    });
     let device_id = own.device_id.clone();
     devices.insert(0, own);
     Ok(StatsReport { device_id, devices })
@@ -2139,6 +2137,7 @@ pub fn run() {
                 location: "local".into(),
                 error,
             });
+            let sharing = sharing::Sharing::load(&root);
             app.manage(AppState {
                 libraries: Mutex::new(libraries),
                 load_issues: Mutex::new(load_issues),
@@ -2152,6 +2151,7 @@ pub fn run() {
                 shortcut_issues: Mutex::new(Vec::new()),
                 overrides: Mutex::new(overrides),
                 overrides_issue,
+                sharing,
             });
             after_change(app.handle());
             refresh_hotkeys(app.handle());
@@ -2330,6 +2330,17 @@ pub fn run() {
             append_text_action,
             run_macro,
             get_stats,
+            sharing::get_sharing,
+            sharing::enable_stats_encryption,
+            sharing::enter_stats_key,
+            sharing::show_stats_key,
+            sharing::disable_stats_encryption,
+            sharing::create_team,
+            sharing::join_team,
+            sharing::update_team,
+            sharing::show_team_code,
+            sharing::leave_team,
+            sharing::get_team,
             panel_run,
             panel_navigate,
             hide_panel,

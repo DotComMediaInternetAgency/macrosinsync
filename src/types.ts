@@ -190,7 +190,7 @@ export interface MacroRunEvent {
   message: string;
 }
 
-export type NavTab = "Dashboard" | "My Macros" | "Libraries" | "Settings";
+export type NavTab = "Dashboard" | "My Macros" | "Community" | "Libraries" | "Settings";
 
 export function actionTitle(action: Action): string {
   switch (action.kind) {

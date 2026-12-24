@@ -91,10 +91,7 @@ fn path(root: &Path) -> PathBuf {
 
 /// This computer's counts, with a lasting id and its current name.
 pub fn load(root: &Path, device_name: &str) -> DeviceStats {
-    let mut stats: DeviceStats = fs::read(path(root))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default();
+    let mut stats = read_keeping(&path(root));
     let new = stats.device_id.is_empty();
     if new {
         stats.device_id = format!("device-{:x}-{:x}", now_millis(), std::process::id());
@@ -108,6 +105,33 @@ pub fn load(root: &Path, device_name: &str) -> DeviceStats {
         }
     }
     stats
+}
+
+/// Reads the history without ever losing it: a copy is taken once, before
+/// this version first writes, and an unreadable file is set aside.
+fn read_keeping(file: &Path) -> DeviceStats {
+    let Ok(bytes) = fs::read(file) else {
+        return DeviceStats::default();
+    };
+    match serde_json::from_slice(&bytes) {
+        Ok(stats) => {
+            let copy = file.with_extension("before-encryption.json");
+            if !copy.exists() {
+                if let Err(error) = fs::write(copy, &bytes) {
+                    eprintln!("MacrosInSync: could not back up statistics: {error}");
+                }
+            }
+            stats
+        }
+        Err(error) => {
+            eprintln!("MacrosInSync: statistics were unreadable and set aside: {error}");
+            let _ = fs::rename(
+                file,
+                file.with_extension(format!("damaged-{}.json", now_millis())),
+            );
+            DeviceStats::default()
+        }
+    }
 }
 
 pub fn save(root: &Path, stats: &DeviceStats) -> Result<(), String> {
@@ -124,6 +148,29 @@ pub fn write_atomically(path: &Path, stats: &DeviceStats) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_is_copied_once_and_never_overwritten() {
+        let dir = std::env::temp_dir().join(format!("mis-keep-{}", std::process::id()));
+        let root = dir.join("libraries");
+        fs::create_dir_all(&root).unwrap();
+        let copy = dir.join("stats.before-encryption.json");
+
+        fs::write(dir.join("stats.json"), br#"{"device_id":"first"}"#).unwrap();
+        assert_eq!(load(&root, "Mac").device_id, "first");
+        fs::write(dir.join("stats.json"), br#"{"device_id":"later"}"#).unwrap();
+        load(&root, "Mac");
+        assert!(fs::read_to_string(&copy).unwrap().contains("first"));
+
+        fs::write(dir.join("stats.json"), b"{ half").unwrap();
+        load(&root, "Mac");
+        let kept = fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .any(|entry| entry.file_name().to_string_lossy().contains("damaged"));
+        assert!(kept);
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn the_computer_keeps_its_id_between_launches() {

@@ -49,4 +49,5 @@ Build, package, install, launch, release, and runtime actions are externally man
 - The window starts hidden. `setup` shows it unless this is a login launch with Accessibility granted; the macOS Dock icon follows the window.
 - The watcher re-registers shortcuts after sleep and unlock, and reports lost Accessibility permission.
 - Register and dispatch shortcuts only through `local::bindings`. A change that concerns only this computer must not rewrite a library.
+- Shared statistics go through `sharing::publish`. Never fall back to plain text when encryption is on, and never make the local history depend on a key.
 - Never call `sync_folder` or `refresh_hotkeys` while holding the libraries lock.
