@@ -2108,3 +2108,30 @@ body:has(.tray-panel) {
 .lib-card-top:has(.rename-library) .pill {
   display: none;
 }
+
+/* Shortcut test pop-up */
+.tester-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.tester-field {
+  width: 100%;
+  resize: vertical;
+}
+.tester-log {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.tester-log li {
+  padding: 3px 0;
+}
+.tester-log li.ok {
+  color: var(--mint);
+}
+.tester-log li.warn {
+  color: var(--warning);
+}

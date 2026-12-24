@@ -6,6 +6,7 @@ import { CommunityView } from "./components/CommunityView";
 import { LibrariesView } from "./components/LibrariesView";
 import { MacroEditorModal } from "./components/MacroEditorModal";
 import { MacroWorkspace } from "./components/MacroWorkspace";
+import { ShortcutTesterModal } from "./components/ShortcutTesterModal";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { SettingsPage, SettingsView } from "./components/SettingsView";
 import { DashboardView } from "./components/DashboardView";
@@ -135,6 +136,7 @@ export default function App() {
   const update = useUpdateStatus();
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
 
+  const [showTester, setShowTester] = useState(false);
   const [editorState, setEditorState] = useState<{
     open: boolean;
     libraryId: string;
@@ -404,6 +406,11 @@ export default function App() {
           {tab === "My Macros" && (
             <MacroWorkspace
               libraries={snapshot.libraries}
+              onTestShortcuts={() => setShowTester(true)}
+              shortcutsPaused={snapshot.shortcuts_paused}
+              onResumeShortcuts={() =>
+                void runCommand("set_shortcuts_paused", { paused: false }, "Shortcuts resumed")
+              }
               onNewMacro={() =>
                 setEditorState({
                   open: true,
@@ -545,6 +552,17 @@ export default function App() {
           )}
         </div>
       </section>
+
+      {showTester && (
+        <ShortcutTesterModal
+          libraries={snapshot.libraries}
+          paused={snapshot.shortcuts_paused}
+          onResume={() =>
+            void runCommand("set_shortcuts_paused", { paused: false }, "Shortcuts resumed")
+          }
+          onClose={() => setShowTester(false)}
+        />
+      )}
 
       <MacroEditorModal
         open={editorState.open}
