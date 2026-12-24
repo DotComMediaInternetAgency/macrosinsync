@@ -46,7 +46,8 @@ interface MacroWorkspaceProps {
 /** The start of what a macro types, or its step names. */
 function preview(macro: MacroDef) {
   const text = macro.actions.find((a) => a.kind === "type_text");
-  return text?.kind === "type_text" && text.text.trim() ? text.text : macro.actions.map(actionTitle).join(", ");
+  if (text?.kind === "type_text" && text.text.trim()) return text.text;
+  return macro.description || macro.actions.map(actionTitle).join(", ");
 }
 
 export function MacroWorkspace({
@@ -314,7 +315,7 @@ export function MacroWorkspace({
                                   <b>{m.name}</b>
                                   {m.disabled && <span className="pill">Off</span>}
                                 </div>
-                                <p className="macro-preview">{m.description || preview(m)}</p>
+                                <p className="macro-preview">{preview(m)}</p>
                                 {m.tags.length > 0 && (
                                   <div className="tags">
                                     {m.tags.map((t) => (
