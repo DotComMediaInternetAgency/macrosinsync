@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { X, Check, Eraser, Play } from "lucide-react";
 import { LibraryInfo, MacroDef, MacroRunEvent, showKeys } from "../types";
+import { Notice } from "./Notice";
 
 interface Props {
   libraries: LibraryInfo[];
@@ -88,18 +89,18 @@ export function ShortcutTesterModal({ libraries, runMacroId, paused, onResume, o
         </div>
 
         {paused && (
-          <div className="alert-banner warning" role="alert">
-            <div>
-              <strong>Shortcuts are paused</strong>
-              <p>Pressing one does nothing until they are resumed. Clicking still works.</p>
-            </div>
-            <div className="alert-actions">
+          <Notice
+            tone="warning"
+            title="Shortcuts are paused"
+            actions={
               <button type="button" className="primary" onClick={onResume}>
                 <Play size={14} aria-hidden="true" />
                 Resume shortcuts
               </button>
-            </div>
-          </div>
+            }
+          >
+            Pressing one does nothing until they are resumed. Clicking still works.
+          </Notice>
         )}
 
         <div className="tester-keys">

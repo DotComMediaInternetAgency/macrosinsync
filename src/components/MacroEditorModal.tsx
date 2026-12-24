@@ -26,6 +26,7 @@ import {
 } from "react";
 import { Action, LibraryInfo, LocalMacros, MacroDef, showKeys, WindowActionKind, withLocal } from "../types";
 import { ConfirmDelete, useDiscardGuard } from "./Modal";
+import { Notice } from "./Notice";
 
 interface MacroEditorModalProps {
   open: boolean;
@@ -564,12 +565,7 @@ export function MacroEditorModal({
         </div>
 
         {error && (
-          <div className="alert-banner error" role="alert">
-            <div className="alert-banner-body">
-              <AlertTriangle size={16} color="var(--error)" />
-              <span>{error}</span>
-            </div>
-          </div>
+          <Notice tone="error">{error}</Notice>
         )}
 
         {initialMacro?.created_by && (

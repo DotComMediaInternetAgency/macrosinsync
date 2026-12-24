@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { Modal, useDiscardGuard } from "./Modal";
+import { Notice } from "./Notice";
 
 export interface SharingStatus {
   encrypted: boolean;
@@ -96,9 +97,9 @@ export function ActionModal({
       <form className="dialog-form" onSubmit={(event) => void run(event)}>
         {children}
         {error && (
-          <p className="dialog-error" role="alert">
+          <Notice tone="error">
             {error}
-          </p>
+          </Notice>
         )}
         <div className="alert-actions" style={{ justifyContent: "flex-end" }}>
           <button type="button" className="secondary" onClick={requestClose}>
@@ -183,16 +184,16 @@ export function EncryptionCard({ synced }: { synced: boolean }) {
         </span>
       </p>
       {needsKey && (
-        <p className="dialog-error" role="status">
+        <Notice tone="warning">
           {status.key_missing
             ? "The key is no longer on this computer, so nothing is shared until you enter it."
             : `${status.locked} computer${status.locked === 1 ? " is" : "s are"} encrypted with a key this one does not have.`}
-        </p>
+        </Notice>
       )}
       {error && (
-        <p className="dialog-error" role="alert">
+        <Notice tone="error">
           {error}
-        </p>
+        </Notice>
       )}
       <div className="alert-actions">
         {!status.encrypted && (

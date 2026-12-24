@@ -26,6 +26,7 @@ import {
   PermissionsStatus,
   actionTitle, showKeys } from "../types";
 import { ConfirmDelete } from "./Modal";
+import { Notice } from "./Notice";
 
 interface MacroWorkspaceProps {
   libraries: LibraryInfo[];
@@ -131,95 +132,74 @@ export function MacroWorkspace({
   return (
     <>
       {permissions.host_os === "macos" && !permissions.accessibility && (
-        <div className="alert-banner error" role="alert">
-          <div className="alert-banner-body">
-            <ShieldAlert size={18} color="var(--error)" />
-            <div>
-              <strong>Accessibility permission needed</strong>
-              <p>{permissions.guidance}</p>
-            </div>
-          </div>
-          <div className="alert-actions">
-            <button
-              type="button"
-              className="primary"
-              onClick={() => onOpenPermissionSettings("accessibility")}
-            >
-              <ExternalLink size={14} aria-hidden="true" />
-              Open System Settings
-            </button>
-            <button type="button" className="secondary" onClick={onRefreshPermissions}>
-              <RefreshCw size={14} aria-hidden="true" />
-              Recheck
-            </button>
-          </div>
-        </div>
+        <Notice
+          tone="error"
+          icon={ShieldAlert}
+          title="Accessibility permission needed"
+          actions={
+            <>
+              <button type="button" className="primary" onClick={() => onOpenPermissionSettings("accessibility")}>
+                <ExternalLink size={14} aria-hidden="true" />
+                Open System Settings
+              </button>
+              <button type="button" className="secondary" onClick={onRefreshPermissions}>
+                <RefreshCw size={14} aria-hidden="true" />
+                Recheck
+              </button>
+            </>
+          }
+        >
+          {permissions.guidance}
+        </Notice>
       )}
 
       {shortcutsPaused && (
-        <div className="alert-banner warning" role="status">
-          <div className="alert-banner-body">
-            <AlertTriangle size={18} color="var(--warning)" />
-            <div>
-              <strong>Shortcuts are paused</strong>
-              <p>Pressing a macro's keys types nothing until you resume them.</p>
-            </div>
-          </div>
-          <div className="alert-actions">
+        <Notice
+          tone="warning"
+          title="Shortcuts are paused"
+          actions={
             <button type="button" className="primary" onClick={onResumeShortcuts}>
               <Play size={14} aria-hidden="true" />
               Resume shortcuts
             </button>
-          </div>
-        </div>
+          }
+        >
+          Pressing a macro's keys types nothing until you resume them.
+        </Notice>
       )}
 
       {syncError && (
-        <div className="alert-banner warning" role="status">
-          <div className="alert-banner-body">
-            <AlertTriangle size={18} color="var(--warning)" />
-            <div>
-              <strong>Cloud sync folder unavailable</strong>
-              <p>{syncError}</p>
-            </div>
-          </div>
-        </div>
+        <Notice tone="warning" title="Cloud sync folder unavailable">
+          {syncError}
+        </Notice>
       )}
 
       {loadIssues.length > 0 && (
-        <div className="alert-banner warning" role="status">
-          <div className="alert-banner-body">
-            <AlertTriangle size={18} color="var(--warning)" />
-            <div>
-              <strong>
-                {loadIssues.every((issue) => issue.location === "shortcut")
-                  ? `${loadIssues.length} shortcut${loadIssues.length === 1 ? "" : "s"} not active`
-                  : `${loadIssues.length} issue${loadIssues.length === 1 ? "" : "s"} (original files preserved)`}
-              </strong>
-              <p>
-                {loadIssues[0].file_name}: {loadIssues[0].error}
-              </p>
-            </div>
-          </div>
-        </div>
+        <Notice
+          tone="warning"
+          title={
+            loadIssues.every((issue) => issue.location === "shortcut")
+              ? `${loadIssues.length} shortcut${loadIssues.length === 1 ? "" : "s"} not active`
+              : `${loadIssues.length} issue${loadIssues.length === 1 ? "" : "s"} (original files preserved)`
+          }
+        >
+          {loadIssues[0].file_name}: {loadIssues[0].error}
+        </Notice>
       )}
 
       {lastRunError && (
-        <div className="alert-banner error" role="alert">
-          <div className="alert-banner-body">
-            <AlertTriangle size={18} color="var(--error)" />
-            <div>
-              <strong>Macro execution stopped</strong>
-              <p>{lastRunError}</p>
-            </div>
-          </div>
-          <div className="alert-actions">
+        <Notice
+          tone="error"
+          title="Macro execution stopped"
+          actions={
             <button type="button" className="secondary" onClick={onClearRunError}>
               <X size={14} aria-hidden="true" />
               Dismiss
             </button>
-          </div>
-        </div>
+          }
+        >
+          {lastRunError}
+        </Notice>
       )}
 
         <section className="card-panel" aria-label="Macro library list">

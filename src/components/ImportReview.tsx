@@ -1,5 +1,6 @@
 import { AlertTriangle, ShieldCheck, Download, X } from "lucide-react";
 import { ImportPreview, actionDetail, actionTitle, showKeys } from "../types";
+import { Notice } from "./Notice";
 
 interface Props {
   preview: ImportPreview;
@@ -21,11 +22,7 @@ export function ImportReview({ preview, onConfirm, onDiscard }: Props) {
       </div>
 
       {!preview.valid || !preview.library ? (
-        <div className="alert-banner error" role="alert">
-          <div className="alert-banner-body">
-            <AlertTriangle size={18} color="var(--error)" />
-            <div>
-              <strong>Could not import {preview.file_name}</strong>
+        <Notice tone="error" title={<>Could not import {preview.file_name}</>}>
               <p>
                 {preview.parse_error ??
                   "File failed validation. Your existing libraries were not modified."}
@@ -40,13 +37,7 @@ export function ImportReview({ preview, onConfirm, onDiscard }: Props) {
                     .join(" · ")}
                 </p>
               )}
-            </div>
-          </div>
-          <button type="button" className="secondary" onClick={onDiscard}>
-            <X size={14} aria-hidden="true" />
-            Dismiss
-          </button>
-        </div>
+        </Notice>
       ) : (
         <>
           <div className="meta-grid">

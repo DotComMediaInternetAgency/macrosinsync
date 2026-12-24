@@ -617,39 +617,52 @@ kbd,
 }
 
 /* Alerts / Banners */
-.alert-banner {
-  border-radius: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+/* One look for every inline message; only the tone changes its colour. */
+.notice {
+  --tone: var(--amber);
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
   font-size: 12px;
-}
-
-.alert-banner.error {
-  background: var(--error-container);
-  border-color: var(--error-border);
   color: var(--text);
 }
-
-.alert-banner.warning {
-  background: var(--warning-container);
-  border-color: var(--border-amber);
-  color: var(--text);
+.notice.success { --tone: var(--mint); }
+.notice.warning { --tone: var(--warning); }
+.notice.error { --tone: var(--error); }
+.notice-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--tone);
 }
-
-.alert-banner-body {
+.notice-text {
+  flex: 1;
+  min-width: 0;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  flex-direction: column;
+  gap: 2px;
 }
-
-.alert-banner-body p {
-  margin: 3px 0 0;
-  font-size: 12px;
+.notice-text p {
+  margin: 0;
+}
+.notice-text strong + div {
+  color: var(--text-secondary);
+}
+.notice .notice-notes {
+  max-height: 72px;
+  margin: 4px 0 0;
+  overflow-y: auto;
+  white-space: pre-wrap;
   color: var(--text-secondary);
 }
 
@@ -1693,35 +1706,6 @@ kbd,
 }
 
 /* Updates */
-.update-banner {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding: 12px;
-  border: 1px solid var(--amber);
-  border-radius: 8px;
-  background: var(--surface-container);
-  font-size: 12px;
-}
-.update-banner-text {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-.update-banner-notes {
-  max-height: 96px;
-  margin: 0;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  color: var(--text-secondary);
-}
-.update-banner-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
 .spin {
   animation: spin 1s linear infinite;
 }
@@ -2171,11 +2155,6 @@ body:has(.tray-panel) {
   color: var(--text-muted);
 }
 
-.dialog-error {
-  margin: 0;
-  font-size: 12px;
-  color: var(--warning);
-}
 .check-row {
   display: flex;
   align-items: center;

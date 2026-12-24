@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Bars, Range } from "./DashboardView";
 import { ActionModal, CodeModal, SharingStatus, TEAM_DETAIL, useLive } from "./Sharing";
+import { Notice } from "./Notice";
 
 export type TeamDialog = "create" | "join" | "invite" | "share" | "rename" | "rekey" | "newcode" | "close" | "leave";
 type Page = "overview" | "members" | "manage";
@@ -268,24 +269,22 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
           </div>
 
           {team.problem && (
-            <div className="alert-banner warning" role="status">
-              <div className="alert-banner-body">
-                <AlertTriangle size={18} color="var(--warning)" />
-                <p>{team.problem}</p>
-              </div>
-              <div className="alert-actions">
-                {team.state === "new_code" && (
+            <Notice
+              tone="warning"
+              actions={
+                team.state === "new_code" ? (
                   <button type="button" className="primary" onClick={() => onDialog("rekey")}>
                     <KeyRound size={14} aria-hidden="true" /> Enter new code
                   </button>
-                )}
-                {team.state === "closed" && (
+                ) : team.state === "closed" ? (
                   <button type="button" className="primary" onClick={() => onDialog("leave")}>
                     <LogOut size={14} aria-hidden="true" /> Leave team
                   </button>
-                )}
-              </div>
-            </div>
+                ) : undefined
+              }
+            >
+              {team.problem}
+            </Notice>
           )}
 
           {page === "overview" && (
@@ -451,10 +450,10 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
           )}
 
           {report.locked > 0 && team.state === "ok" && (
-            <p className="chart-empty">
+            <Notice tone="warning">
               {report.locked} file{report.locked === 1 ? "" : "s"} can't be read yet, usually a member who has not
               entered the new code.
-            </p>
+            </Notice>
           )}
         </>
       )}

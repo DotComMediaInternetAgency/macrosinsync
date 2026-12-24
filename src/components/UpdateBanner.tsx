@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Download, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { Download, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { UpdateStatus } from "../types";
+import { Notice } from "./Notice";
 
 export function useUpdateStatus() {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
@@ -47,33 +48,37 @@ export function UpdateBanner({ status }: { status: UpdateStatus | null }) {
   const action =
     status.stage === "available" ? "Update" : status.stage === "ready" ? "Restart now" : null;
   const busy = status.stage === "checking" || status.stage === "downloading";
-  const Icon = busy ? LoaderCircle : Download;
+  const tone =
+    status.stage === "failed"
+      ? "error"
+      : status.stage === "up_to_date" || status.stage === "ready"
+        ? "success"
+        : "info";
 
   return (
-    <section role="status" className="update-banner">
-      <p className="update-banner-text">
-        <Icon size={15} className={busy ? "spin" : undefined} aria-hidden="true" />
-        {describeUpdate(status)}
-      </p>
-      {action && status.notes && <p className="update-banner-notes">{status.notes}</p>}
-      {!busy && (
-        <div className="update-banner-actions">
-          <button type="button" className="secondary" onClick={() => setLater(key)}>
-            <X size={14} aria-hidden="true" />
-            {action ? "Later" : "OK"}
-          </button>
-          {action && (
-            <button
-              type="button"
-              className="primary"
-              onClick={() => void invoke("install_update").catch(() => {})}
-            >
-              <RefreshCw size={14} aria-hidden="true" />
-              {action}
+    <Notice
+      tone={tone}
+      busy={busy}
+      icon={status.stage === "available" ? Download : undefined}
+      actions={
+        busy ? undefined : (
+          <>
+            <button type="button" className="secondary" onClick={() => setLater(key)}>
+              <X size={14} aria-hidden="true" />
+              {action ? "Later" : "OK"}
             </button>
-          )}
-        </div>
-      )}
-    </section>
+            {action && (
+              <button type="button" className="primary" onClick={() => void invoke("install_update").catch(() => {})}>
+                <RefreshCw size={14} aria-hidden="true" />
+                {action}
+              </button>
+            )}
+          </>
+        )
+      }
+    >
+      {describeUpdate(status)}
+      {action && status.notes && <p className="notice-notes">{status.notes}</p>}
+    </Notice>
   );
 }

@@ -1,5 +1,9 @@
 # Design System
 
+## Notices
+
+Every inline message uses `Notice` (`src/components/Notice.tsx`) with a tone: success (green), info, warning or error. It has an icon box, a fixed minimum height and its buttons on the same line. Do not build one-off banners.
+
 ## Pop-ups
 
 A click outside never closes a pop-up; its buttons and `Escape` do, and `Escape` reaches only the top one. A pop-up holding input closes through `useDiscardGuard` (`src/components/Modal.tsx`), which asks before unsaved changes are lost. A background sync must not reset an open form.
