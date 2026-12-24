@@ -1,11 +1,10 @@
-import { AlertTriangle, CheckCircle2, Edit3, FolderPlus, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Edit3, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { LibraryInfo, SyncConflict, formatRelativeTime } from "../types";
 
 interface LibrariesViewProps {
   libraries: LibraryInfo[];
   conflicts: SyncConflict[];
-  onCreateLibrary: (name: string) => void;
   onDeleteLibrary: (libraryId: string) => void;
   onRenameLibrary: (libraryId: string, name: string) => void;
   onExportLibrary: (libraryId: string) => void;
@@ -19,14 +18,11 @@ interface LibrariesViewProps {
 export function LibrariesView({
   libraries,
   conflicts,
-  onCreateLibrary,
   onDeleteLibrary,
   onRenameLibrary,
   onExportLibrary,
   onResolveConflict,
 }: LibrariesViewProps) {
-  const [newName, setNewName] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
 
   const saveName = () => {
@@ -38,60 +34,11 @@ export function LibrariesView({
 
   return (
     <>
-      {showCreate && (
-        <div className="card-panel" style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
-          <label className="field" style={{ flex: 1 }}>
-            <span>New local library name</span>
-            <input
-              autoFocus
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Engineering workflows"
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  setShowCreate(false);
-                } else if (e.key === "Enter" && newName.trim()) {
-                  onCreateLibrary(newName.trim());
-                  setNewName("");
-                  setShowCreate(false);
-                }
-              }}
-            />
-          </label>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setShowCreate(false)}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="primary"
-            disabled={!newName.trim()}
-            onClick={() => {
-              onCreateLibrary(newName.trim());
-              setNewName("");
-              setShowCreate(false);
-            }}
-          >
-            Create library
-          </button>
-        </div>
-      )}
-
       <div className="section-head" style={{ marginBottom: 0 }}>
         <div className="section-title">
           <h2>Local & mirrored libraries</h2>
           <span className="count-badge">{libraries.length}</span>
         </div>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => setShowCreate((v) => !v)}
-        >
-          <FolderPlus size={14} /> New library
-        </button>
       </div>
 
       <div className="libraries-grid">
@@ -206,7 +153,6 @@ export function LibrariesView({
             >
               <div className="section-head" style={{ marginBottom: 0 }}>
                 <div>
-                  <span className="eyebrow">Sync conflict review</span>
                   <h2 style={{ margin: "4px 0 4px", fontSize: 18 }}>
                     {conflict.library_name} — Local vs. Sync Copy
                   </h2>

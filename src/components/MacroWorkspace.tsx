@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   Command,
   Edit3,
-  FolderPlus,
   Monitor,
   Play,
   Plus,
@@ -28,7 +27,6 @@ interface MacroWorkspaceProps {
   onDeleteMacro: (macroId: string) => void;
   onRunMacro: (macroId: string) => void;
   onExportMacro: (macroId: string) => void;
-  onCreateLibrary: () => void;
   onImportLibrary: () => void;
   permissions: PermissionsStatus;
   onOpenPermissionSettings: (kind: string) => void;
@@ -49,7 +47,6 @@ export function MacroWorkspace({
   onDeleteMacro,
   onRunMacro,
   onExportMacro,
-  onCreateLibrary,
   onImportLibrary,
   permissions,
   onOpenPermissionSettings,
@@ -408,9 +405,6 @@ export function MacroWorkspace({
               {flatMacros.length} macro{flatMacros.length === 1 ? "" : "s"} across{" "}
               {libraries.length} librar{libraries.length === 1 ? "y" : "ies"}
             </span>
-            <button type="button" className="secondary" onClick={onCreateLibrary}>
-              <FolderPlus size={14} /> New library
-            </button>
           </div>
         </section>
     </>

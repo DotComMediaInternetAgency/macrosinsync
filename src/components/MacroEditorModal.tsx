@@ -186,9 +186,6 @@ export function MacroEditorModal({
       >
         <div className="dialog-head">
           <div>
-            <span className="eyebrow">
-              {initialMacro ? "Edit automation" : "New automation"}
-            </span>
             <h2 id="macro-editor-title">
               {initialMacro ? `Edit ${initialMacro.name}` : "Create a macro"}
             </h2>

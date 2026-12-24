@@ -1,6 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { HelpCircle, Keyboard, Plus, X } from "lucide-react";
+import {
+  Cloud,
+  Download,
+  FolderPlus,
+  HelpCircle,
+  Keyboard,
+  Plus,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { CommunityView } from "./components/CommunityView";
 import { LibrariesView } from "./components/LibrariesView";
@@ -93,32 +102,27 @@ const ONBOARDING_STORAGE_KEY = "macros-in-sync-onboarding-v1";
 
 const TAB_HEADERS: Record<
   NavTab,
-  { eyebrow: string; title: string; subtitle: string }
+  { title: string; subtitle: string }
 > = {
   Dashboard: {
-    eyebrow: "At a glance",
     title: "Dashboard",
     subtitle: "How your macros are used, on this computer and your others.",
   },
   "My Macros": {
-    eyebrow: "Your automation desk",
     title: "My Macros",
     subtitle: "Build small workflows that stay with you across your devices.",
   },
   Libraries: {
-    eyebrow: "Local & cloud mirror",
     title: "Libraries & Sync Conflicts",
     subtitle:
       "Inspect portable JSON library files and reconcile sync copies without silent overwrites.",
   },
   Community: {
-    eyebrow: "Local file sharing",
     title: "Community",
     subtitle:
       "Share and inspect portable macro libraries as plain JSON files before adding them to your desk.",
   },
   Settings: {
-    eyebrow: "Device & sync",
     title: "Settings",
     subtitle:
       "Startup, appearance, sync, permissions and updates.",
@@ -375,30 +379,75 @@ export default function App() {
         <div className="content">
           <div className="page-heading">
             <div>
-              <div className="eyebrow">{headerMeta.eyebrow}</div>
               <h1>{headerMeta.title}</h1>
               <p>{headerMeta.subtitle}</p>
             </div>
 
             <div className="heading-actions">
               {tab === "My Macros" && (
-                <button type="button" className="secondary" onClick={() => setShowTester(true)}>
-                  <Keyboard size={15} /> Test
+                <>
+                  <button type="button" className="secondary" onClick={() => setShowTester(true)}>
+                    <Keyboard size={15} /> Test
+                  </button>
+                  <button type="button" className="secondary" onClick={() => setShowNewLibrary(true)}>
+                    <FolderPlus size={15} /> New library
+                  </button>
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() =>
+                      setEditorState({
+                        open: true,
+                        libraryId: snapshot.libraries[0]?.id ?? "personal",
+                        macro: null,
+                      })
+                    }
+                  >
+                    <Plus size={15} /> New macro
+                  </button>
+                </>
+              )}
+              {tab === "Libraries" && (
+                <button type="button" className="primary" onClick={() => setShowNewLibrary(true)}>
+                  <FolderPlus size={15} /> New library
                 </button>
               )}
-              <button
-                type="button"
-                className="primary"
-                onClick={() =>
-                  setEditorState({
-                    open: true,
-                    libraryId: snapshot.libraries[0]?.id ?? "personal",
-                    macro: null,
-                  })
-                }
-              >
-                <Plus size={15} /> New macro
-              </button>
+              {tab === "Community" && (
+                <button type="button" className="primary" onClick={() => void handleInspectImport()}>
+                  <Download size={15} /> Import a library file
+                </button>
+              )}
+              {tab === "Settings" && settingsPage === "sync" && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!snapshot.sync_path}
+                  onClick={() => void runCommand("sync_now", undefined, "Sync complete")}
+                >
+                  <Cloud size={15} /> Sync now
+                </button>
+              )}
+              {tab === "Settings" && settingsPage === "permissions" && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() =>
+                    void runCommand("refresh_permissions", undefined, "Permissions refreshed")
+                  }
+                >
+                  <RefreshCw size={15} /> Recheck OS status
+                </button>
+              )}
+              {tab === "Settings" && settingsPage === "updates" && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={update?.stage === "checking" || update?.stage === "downloading"}
+                  onClick={() => void runCommand("check_for_updates")}
+                >
+                  <RefreshCw size={15} /> Check now
+                </button>
+              )}
             </div>
           </div>
 
@@ -432,7 +481,6 @@ export default function App() {
               onExportMacro={(macroId) =>
                 void runCommand("export_macro", { macroId }, "Macro exported")
               }
-              onCreateLibrary={() => setShowNewLibrary(true)}
               onImportLibrary={() => void handleInspectImport()}
               permissions={snapshot.permissions}
               onOpenPermissionSettings={(kind) =>
@@ -453,9 +501,6 @@ export default function App() {
             <LibrariesView
               libraries={snapshot.libraries}
               conflicts={snapshot.conflicts}
-              onCreateLibrary={(name) =>
-                void runCommand("create_library", { name }, `Created library '${name}'`)
-              }
               onRenameLibrary={(libraryId, name) =>
                 void runCommand("rename_library", { libraryId, name }, "Library renamed")
               }
@@ -517,7 +562,6 @@ export default function App() {
               onSetUpdateSettings={(check, install) =>
                 void runCommand("set_update_settings", { check, install })
               }
-              onCheckForUpdates={() => void runCommand("check_for_updates")}
               providers={snapshot.providers}
               selectedProvider={snapshot.selected_provider}
               syncPath={snapshot.sync_path}
@@ -540,17 +584,11 @@ export default function App() {
               onClearSyncFolder={() =>
                 void runCommand("clear_sync_folder", undefined, "Sync folder disconnected")
               }
-              onSyncNow={() =>
-                void runCommand("sync_now", undefined, "Sync complete")
-              }
               onRequestPermission={(kind) =>
                 void runCommand("request_permission", { kind })
               }
               onOpenPermissionSettings={(kind) =>
                 void runCommand("open_permission_settings", { kind })
-              }
-              onRefreshPermissions={() =>
-                void runCommand("refresh_permissions", undefined, "Permissions refreshed")
               }
             />
           )}
@@ -620,7 +658,6 @@ export default function App() {
           >
             <div className="dialog-head">
               <div>
-                <span className="eyebrow">New library</span>
                 <h2 id="new-lib-title">Create a library</h2>
               </div>
               <button

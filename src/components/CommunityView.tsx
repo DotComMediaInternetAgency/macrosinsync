@@ -67,9 +67,6 @@ export function CommunityView({
           >
             <Upload size={14} /> Export library
           </button>
-          <button type="button" className="primary" onClick={onInspectImport}>
-            <Download size={14} /> Import a library file
-          </button>
         </div>
       </div>
 
@@ -77,7 +74,6 @@ export function CommunityView({
         <section className="community-inspect-card" aria-label="Import inspection">
           <div className="section-head" style={{ marginBottom: 0 }}>
             <div>
-              <span className="eyebrow">Inspect before importing</span>
               <h2 style={{ margin: "4px 0 0", fontSize: 18 }}>{preview.file_name}</h2>
             </div>
             <span className="pill mint">

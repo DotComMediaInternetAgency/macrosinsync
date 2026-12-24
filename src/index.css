@@ -460,7 +460,7 @@ select:focus-visible,
 }
 
 .page-heading h1 {
-  margin: 6px 0 4px;
+  margin: 0 0 4px;
   font-size: 28px;
   line-height: 34px;
   letter-spacing: -0.9px;

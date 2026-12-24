@@ -101,7 +101,6 @@ export function OnboardingModal({
                 <span className="onboarding-art-glow" aria-hidden="true" />
               </div>
               <div className="onboarding-copy">
-                <span className="eyebrow">Welcome to MacrosInSync</span>
                 <h2 id="onboarding-title">A calm, local-first automation desk</h2>
                 <p>
                   Build readable keyboard and window workflows that stay under your control on macOS and Windows. Every macro is stored as inspectable JSON—no hidden background daemons or arbitrary shell scripts.
@@ -127,7 +126,6 @@ export function OnboardingModal({
                 <img src={macroSequence} alt="Macro Sequence keycaps" />
               </div>
               <div className="onboarding-copy">
-                <span className="eyebrow">Step 02 · Action sequences & shortcuts</span>
                 <h2 id="onboarding-title">Compose sequences, inspect every step</h2>
                 <p>
                   Click <strong>+ New macro</strong> anytime to record a modifier shortcut (press <code>Escape</code> to cancel) and stack clear sequential steps. Duplicate shortcuts are flagged before saving.
@@ -159,7 +157,6 @@ export function OnboardingModal({
                 <img src={shortcutGrid} alt="Shortcut Grid keycaps" />
               </div>
               <div className="onboarding-copy">
-                <span className="eyebrow">Step 03 · Native OS compatibility</span>
                 <h2 id="onboarding-title">Permissions & multi-display window actions</h2>
                 <p>
                   {isMac
@@ -201,7 +198,6 @@ export function OnboardingModal({
                 <img src={keycapMonogram} alt="Keycap Monogram sync mark" />
               </div>
               <div className="onboarding-copy">
-                <span className="eyebrow">Step 04 · Cloud folder & conflict safety</span>
                 <h2 id="onboarding-title">Sync through your own cloud folder</h2>
                 <p>
                   Pick OneDrive, Dropbox, Google Drive, MEGA, or any local folder in <strong>Settings</strong>. Local writes mirror atomically without storing credentials. If two devices edit the same library, both are preserved as a <strong>(sync copy)</strong> with timestamped backups in <strong>Libraries</strong>.
@@ -233,7 +229,6 @@ export function OnboardingModal({
                 <img src={macroSequence} alt="Macro Sequence run mark" />
               </div>
               <div className="onboarding-copy">
-                <span className="eyebrow">Step 05 · Inspect before running</span>
                 <h2 id="onboarding-title">Share libraries safely & get started</h2>
                 <p>
                   In <strong>Community</strong>, you can export your libraries or inspect shared <code>.json</code> files—seeing author metadata, every action step, and shortcut collisions—before importing. Imported macros never run automatically.

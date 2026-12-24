@@ -70,7 +70,6 @@ export function ShortcutTesterModal({ libraries, paused, onResume, onClose }: Pr
       <div className="dialog" onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <div className="dialog-head">
           <div>
-            <span className="eyebrow">Test shortcuts</span>
             <h2 id="tester-title">Press a shortcut or click one</h2>
           </div>
           <button type="button" className="icon-button" aria-label="Close dialog" onClick={onClose}>

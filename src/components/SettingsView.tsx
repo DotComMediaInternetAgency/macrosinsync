@@ -1,10 +1,12 @@
 import {
   Cloud,
+  Download,
   FolderOpen,
   Monitor,
-  RefreshCw,
+  Palette,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Unlink,
 } from "lucide-react";
 import {
@@ -18,11 +20,11 @@ import { THEMES, ThemeId } from "../themes";
 import { describeUpdate } from "./UpdateBanner";
 
 const PAGES = [
-  ["general", "General"],
-  ["appearance", "Appearance"],
-  ["sync", "Sync"],
-  ["permissions", "Permissions"],
-  ["updates", "Updates"],
+  ["general", "General", SlidersHorizontal],
+  ["appearance", "Appearance", Palette],
+  ["sync", "Sync", Cloud],
+  ["permissions", "Permissions", ShieldCheck],
+  ["updates", "Updates", Download],
 ] as const;
 
 export type SettingsPage = (typeof PAGES)[number][0];
@@ -38,10 +40,8 @@ interface SettingsViewProps {
   onSelectProvider: (providerId: string) => void;
   onChooseSyncFolder: () => void;
   onClearSyncFolder: () => void;
-  onSyncNow: () => void;
   onRequestPermission: (kind: string) => void;
   onOpenPermissionSettings: (kind: string) => void;
-  onRefreshPermissions: () => void;
   hostOs: string;
   theme: ThemeId;
   onSetTheme: (theme: ThemeId) => void;
@@ -57,7 +57,6 @@ interface SettingsViewProps {
   onSetShortcutsPaused: (paused: boolean) => void;
   onSetNotifications: (enabled: boolean) => void;
   onSetUpdateSettings: (check: boolean, install: boolean) => void;
-  onCheckForUpdates: () => void;
 }
 
 export function SettingsView({
@@ -71,10 +70,8 @@ export function SettingsView({
   onSelectProvider,
   onChooseSyncFolder,
   onClearSyncFolder,
-  onSyncNow,
   onRequestPermission,
   onOpenPermissionSettings,
-  onRefreshPermissions,
   hostOs,
   theme,
   onSetTheme,
@@ -90,14 +87,13 @@ export function SettingsView({
   onSetShortcutsPaused,
   onSetNotifications,
   onSetUpdateSettings,
-  onCheckForUpdates,
 }: SettingsViewProps) {
   const isMac = permissions.host_os === "macos";
 
   return (
     <div className="settings-layout">
       <nav className="settings-nav" aria-label="Settings pages">
-        {PAGES.map(([id, label]) => (
+        {PAGES.map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"
@@ -105,6 +101,7 @@ export function SettingsView({
             aria-current={page === id ? "page" : undefined}
             onClick={() => onSelectPage(id)}
           >
+            <Icon size={15} aria-hidden="true" />
             {label}
           </button>
         ))}
@@ -113,7 +110,6 @@ export function SettingsView({
 
         {page === "sync" && (
         <section className="card-panel" aria-label="Cloud folder mirroring">
-          <span className="eyebrow">Cloud folder</span>
           <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>Local Folder Mirroring</h2>
           <p style={{ margin: 0, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.55 }}>
             Mirrors library JSON files into a local folder maintained by your desktop cloud client. MacrosInSync never stores provider credentials.
@@ -178,14 +174,6 @@ export function SettingsView({
               <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
                 {syncPath ? `Synced ${formatRelativeTime(lastSyncMs)}` : "Local only"}
               </span>
-              <button
-                type="button"
-                className="primary"
-                disabled={!syncPath}
-                onClick={onSyncNow}
-              >
-                <Cloud size={14} /> Sync now
-              </button>
             </div>
           </div>
         </section>
@@ -193,7 +181,6 @@ export function SettingsView({
 
         {page === "permissions" && (
         <section className="card-panel" aria-label="Permissions and safety">
-          <span className="eyebrow">Permissions & safety</span>
           <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>
             OS Input & Safety Invariants
           </h2>
@@ -265,22 +252,6 @@ export function SettingsView({
             </div>
           )}
 
-          <div
-            style={{
-              marginTop: 10,
-              display: "flex",
-              justifyContent: "flex-end",
-            }}
-          >
-            <button
-              type="button"
-              className="secondary"
-              onClick={onRefreshPermissions}
-            >
-              <RefreshCw size={13} /> Recheck OS status
-            </button>
-          </div>
-
           <div className="invariant-box">
             <span className="eyebrow" style={{ color: "var(--text-muted)" }}>
               Safety invariants
@@ -305,7 +276,6 @@ export function SettingsView({
 
         {page === "appearance" && (
         <section className="card-panel" aria-label="Appearance">
-          <span className="eyebrow">Appearance</span>
           <h2 className="panel-title">Theme</h2>
           <div className="theme-grid" role="radiogroup" aria-label="Theme">
             {THEMES.map((option) => (
@@ -332,7 +302,6 @@ export function SettingsView({
 
         {page === "general" && (
         <section className="card-panel" aria-label="Startup and background">
-          <span className="eyebrow">General</span>
           <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>Startup & Background</h2>
 
           <label className="setting-row">
@@ -389,7 +358,6 @@ export function SettingsView({
 
         {page === "updates" && (
         <section className="card-panel" aria-label="Updates">
-          <span className="eyebrow">Updates</span>
           <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>
             {update ? `Version ${update.current}` : "Updates"}
           </h2>
@@ -418,14 +386,6 @@ export function SettingsView({
           </label>
 
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className="secondary"
-              disabled={update?.stage === "checking" || update?.stage === "downloading"}
-              onClick={onCheckForUpdates}
-            >
-              <RefreshCw size={13} /> Check now
-            </button>
             <span role="status" style={{ fontSize: 11, color: "var(--text-muted)" }}>
               {update ? describeUpdate(update) : ""}
             </span>
