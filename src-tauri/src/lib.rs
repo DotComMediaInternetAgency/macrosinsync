@@ -2155,6 +2155,7 @@ pub fn run() {
             });
             after_change(app.handle());
             refresh_hotkeys(app.handle());
+            sharing::load_keys(app.handle().clone());
             driver.prevent_app_nap();
             #[cfg(target_os = "macos")]
             if let Some(window) = app.get_webview_window(panel::PANEL_WINDOW) {

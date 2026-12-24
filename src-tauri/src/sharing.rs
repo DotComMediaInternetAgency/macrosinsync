@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::stats::DeviceStats;
@@ -41,6 +41,8 @@ struct Config {
 
 #[derive(Default)]
 struct Keys {
+    /// The keychain has not answered yet, perhaps because it is asking the user.
+    loading: bool,
     stats: Option<Key>,
     team: Option<Key>,
 }
@@ -84,14 +86,8 @@ impl Sharing {
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
         let keys = Keys {
-            stats: config
-                .encrypt_stats
-                .then(|| stored_key(STATS_ACCOUNT, vault::STATS_CODE))
-                .flatten(),
-            team: config
-                .team
-                .as_ref()
-                .and_then(|_| stored_key(TEAM_ACCOUNT, vault::TEAM_CODE)),
+            loading: config.encrypt_stats || config.team.is_some(),
+            ..Keys::default()
         };
         Self {
             config: Mutex::new(config),
@@ -113,6 +109,10 @@ impl Sharing {
         Ok(())
     }
 
+    fn loading(&self) -> bool {
+        self.keys.lock().is_ok_and(|keys| keys.loading)
+    }
+
     pub fn stats_key(&self) -> Option<Key> {
         self.keys.lock().ok().and_then(|keys| keys.stats)
     }
@@ -120,6 +120,35 @@ impl Sharing {
     fn team_key(&self) -> Option<Key> {
         self.keys.lock().ok().and_then(|keys| keys.team)
     }
+}
+
+/// Reads the keys away from the startup thread: macOS may first ask the user,
+/// and the window and shortcuts must not wait for the answer.
+pub fn load_keys(app: AppHandle) {
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        if !state.sharing.loading() {
+            return;
+        }
+        let config = state.sharing.config();
+        let stats = config
+            .encrypt_stats
+            .then(|| stored_key(STATS_ACCOUNT, vault::STATS_CODE))
+            .flatten();
+        let team = config
+            .team
+            .as_ref()
+            .and_then(|_| stored_key(TEAM_ACCOUNT, vault::TEAM_CODE));
+        if let Ok(mut keys) = state.sharing.keys.lock() {
+            keys.loading = false;
+            // A key entered while waiting is newer than the stored one.
+            keys.stats = keys.stats.or(stats);
+            keys.team = keys.team.or(team);
+        }
+        if let Err(error) = republish(&state, &app) {
+            eprintln!("MacrosInSync: could not share statistics: {error}");
+        }
+    });
 }
 
 fn sync_folder_of(state: &AppState) -> Option<PathBuf> {
@@ -211,6 +240,10 @@ pub fn get_sharing(state: State<'_, AppState>) -> Result<SharingStatus, String> 
             .team_key()
             .map(|key| team::info(&membership.folder, &key));
         let (status, problem) = match &info {
+            None if state.sharing.loading() => (
+                "unavailable",
+                Some("Waiting for the keychain. If macOS asks, choose Always Allow."),
+            ),
             None => (
                 "unavailable",
                 Some("The team key is not in the keychain. Leave the team and join it again."),
@@ -244,7 +277,7 @@ pub fn get_sharing(state: State<'_, AppState>) -> Result<SharingStatus, String> 
     });
     Ok(SharingStatus {
         encrypted: config.encrypt_stats,
-        key_missing: config.encrypt_stats && key.is_none(),
+        key_missing: config.encrypt_stats && key.is_none() && !state.sharing.loading(),
         locked,
         team,
         default_name: state
