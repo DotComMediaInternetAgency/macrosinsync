@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 import { Action, LibraryInfo, MacroDef, WindowActionKind } from "../types";
+import { ConfirmDelete } from "./Modal";
 
 interface MacroEditorModalProps {
   open: boolean;
@@ -514,13 +515,9 @@ export function MacroEditorModal({
                 <button
                   type="button"
                   className="danger-btn"
-                  onClick={() => {
-                    if (!confirmingDelete) return setConfirmingDelete(true);
-                    onDelete(initialMacro.id);
-                    onClose();
-                  }}
+                  onClick={() => setConfirmingDelete(true)}
                 >
-                  <Trash2 size={14} /> {confirmingDelete ? "Confirm delete" : "Delete"}
+                  <Trash2 size={14} /> Delete
                 </button>
                 <button type="button" className="secondary" onClick={() => onExport(initialMacro.id)}>
                   <Upload size={14} /> Export
@@ -542,6 +539,18 @@ export function MacroEditorModal({
           </div>
         </div>
       </form>
+
+      {confirmingDelete && initialMacro && (
+        <ConfirmDelete
+          name={initialMacro.name}
+          detail="This removes the macro and its shortcut."
+          onCancel={() => setConfirmingDelete(false)}
+          onDelete={() => {
+            onDelete(initialMacro.id);
+            onClose();
+          }}
+        />
+      )}
     </div>
   );
 }

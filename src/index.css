@@ -2146,20 +2146,18 @@ body:has(.tray-panel) {
   opacity: 1;
 }
 
-.rename-library {
+.dialog-form {
   display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
 }
-.rename-library input {
-  flex: 1 0 100%;
-  min-width: 0;
+.dialog-actions {
+  justify-content: flex-end;
 }
-/* The name field needs the whole row. */
-.lib-card-top:has(.rename-library) .pill {
-  display: none;
+.dialog-text {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.5;
 }
 
 /* Shortcut test pop-up */
@@ -2213,13 +2211,4 @@ body:has(.tray-panel) {
   border: 1px solid var(--border-strong);
   background: var(--surface-inset);
   color: var(--eyebrow);
-}
-
-/* A confirmation inside a narrow library card reads top to bottom. */
-.lib-card .alert-banner {
-  flex-direction: column;
-  align-items: stretch;
-}
-.lib-card .alert-actions {
-  justify-content: flex-end;
 }

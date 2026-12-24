@@ -21,6 +21,7 @@ import {
   PermissionsStatus,
   actionTitle,
 } from "../types";
+import { ConfirmDelete } from "./Modal";
 
 interface MacroWorkspaceProps {
   libraries: LibraryInfo[];
@@ -84,6 +85,8 @@ export function MacroWorkspace({
       ),
     [libraries],
   );
+
+  const deleting = flatMacros.find(({ macro }) => macro.id === confirmDeleteId);
 
   const allTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -389,37 +392,6 @@ export function MacroWorkspace({
                             className="switch"
                             onClick={() => onSetMacroEnabled(m.id, !!m.disabled)}
                           />
-                          {confirmDeleteId === m.id && (
-                            <div
-                              className="alert-banner warning"
-                              role="alertdialog"
-                              aria-label="Confirm macro deletion"
-                            >
-                              <div>
-                                <strong>Delete "{m.name}"?</strong>
-                                <p>This removes the macro and its shortcut.</p>
-                              </div>
-                              <div className="alert-actions">
-                                <button
-                                  type="button"
-                                  className="secondary"
-                                  onClick={() => setConfirmDeleteId(null)}
-                                >
-                                  Cancel
-                                </button>
-                                <button
-                                  type="button"
-                                  className="danger-btn"
-                                  onClick={() => {
-                                    setConfirmDeleteId(null);
-                                    onDeleteMacro(m.id);
-                                  }}
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            </div>
-                          )}
                         </div>
                       );
                     })}
@@ -430,6 +402,18 @@ export function MacroWorkspace({
           )}
 
         </section>
+
+      {deleting && (
+        <ConfirmDelete
+          name={deleting.macro.name}
+          detail="This removes the macro and its shortcut."
+          onCancel={() => setConfirmDeleteId(null)}
+          onDelete={() => {
+            setConfirmDeleteId(null);
+            onDeleteMacro(deleting.macro.id);
+          }}
+        />
+      )}
     </>
   );
 }

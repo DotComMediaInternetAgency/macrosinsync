@@ -2,6 +2,7 @@ import { AlertTriangle, Edit3, ShieldCheck, Trash2, Upload } from "lucide-react"
 import { useState } from "react";
 import { ImportPreview, LibraryInfo, SyncConflict, formatRelativeTime } from "../types";
 import { ImportReview } from "./ImportReview";
+import { ConfirmDelete, Modal } from "./Modal";
 
 interface LibrariesViewProps {
   libraries: LibraryInfo[];
@@ -32,6 +33,7 @@ export function LibrariesView({
 }: LibrariesViewProps) {
   const [renaming, setRenaming] = useState<{ id: string; name: string; file: string } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const deleting = libraries.find((lib) => lib.id === deletingId);
 
   const saveName = () => {
     const name = renaming?.name.trim();
@@ -44,7 +46,63 @@ export function LibrariesView({
   return (
     <>
       {preview && (
-        <ImportReview preview={preview} onConfirm={onConfirmImport} onDiscard={onDiscardPreview} />
+        <Modal title="Import library" wide onClose={onDiscardPreview}>
+          <ImportReview preview={preview} onConfirm={onConfirmImport} onDiscard={onDiscardPreview} />
+        </Modal>
+      )}
+
+      {renaming && (
+        <Modal title="Rename library" onClose={() => setRenaming(null)}>
+          <form
+            className="dialog-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveName();
+            }}
+          >
+            <label className="field">
+              <span>Library name</span>
+              <input
+                autoFocus
+                value={renaming.name}
+                onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>File name (.json)</span>
+              <input
+                className="mono"
+                spellCheck={false}
+                value={renaming.file}
+                onChange={(e) => setRenaming({ ...renaming, file: e.target.value })}
+              />
+            </label>
+            <div className="alert-actions dialog-actions">
+              <button type="button" className="secondary" onClick={() => setRenaming(null)}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="primary"
+                disabled={!renaming.name.trim() || !renaming.file.trim()}
+              >
+                Save
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {deleting && (
+        <ConfirmDelete
+          name={deleting.name}
+          detail={`Its ${deleting.macros.length} macro${deleting.macros.length === 1 ? "" : "s"} are removed on every synced computer. A backup stays on this one.`}
+          onCancel={() => setDeletingId(null)}
+          onDelete={() => {
+            setDeletingId(null);
+            onDeleteLibrary(deleting.id);
+          }}
+        />
       )}
 
       <div className="section-head" style={{ marginBottom: 0 }}>
@@ -64,44 +122,7 @@ export function LibrariesView({
               className={`lib-card ${isConflict ? "conflict" : ""}`}
             >
               <div className="lib-card-top">
-                {renaming?.id === lib.id ? (
-                  <form
-                    className="rename-library"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      saveName();
-                    }}
-                  >
-                    <input
-                      autoFocus
-                      aria-label={`New name for ${lib.name}`}
-                      value={renaming.name}
-                      onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") setRenaming(null);
-                      }}
-                    />
-                    <input
-                      className="mono"
-                      aria-label={`New file name for ${lib.name}`}
-                      title="File name, without .json"
-                      spellCheck={false}
-                      value={renaming.file}
-                      onChange={(e) => setRenaming({ ...renaming, file: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") setRenaming(null);
-                      }}
-                    />
-                    <button type="submit" className="primary" disabled={!renaming.name.trim()}>
-                      Save
-                    </button>
-                    <button type="button" className="secondary" onClick={() => setRenaming(null)}>
-                      Cancel
-                    </button>
-                  </form>
-                ) : (
-                  <h3>{lib.name}</h3>
-                )}
+                <h3>{lib.name}</h3>
                 {isConflict ? (
                   <span className="pill warning">Conflict</span>
                 ) : isImported ? (
@@ -152,32 +173,6 @@ export function LibrariesView({
                   )}
                 </div>
               </div>
-              {deletingId === lib.id && (
-                <div className="alert-banner warning" role="alertdialog" aria-label="Confirm deletion">
-                  <div>
-                    <strong>Delete "{lib.name}"?</strong>
-                    <p>
-                      Its {lib.macros.length} macro{lib.macros.length === 1 ? "" : "s"} are removed on every
-                      synced computer. A backup stays on this one.
-                    </p>
-                  </div>
-                  <div className="alert-actions">
-                    <button type="button" className="secondary" onClick={() => setDeletingId(null)}>
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="danger-btn"
-                      onClick={() => {
-                        setDeletingId(null);
-                        onDeleteLibrary(lib.id);
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              )}
             </article>
           );
         })}
