@@ -14,6 +14,7 @@ import {
   UpdateStatus,
   formatRelativeTime,
 } from "../types";
+import { THEMES, ThemeId } from "../themes";
 import { describeUpdate } from "./UpdateBanner";
 
 interface SettingsViewProps {
@@ -30,6 +31,8 @@ interface SettingsViewProps {
   onOpenPermissionSettings: (kind: string) => void;
   onRefreshPermissions: () => void;
   hostOs: string;
+  theme: ThemeId;
+  onSetTheme: (theme: ThemeId) => void;
   launchAtLogin: Snapshot["launch_at_login"];
   shortcutsPaused: boolean;
   notificationsEnabled: boolean;
@@ -59,6 +62,8 @@ export function SettingsView({
   onOpenPermissionSettings,
   onRefreshPermissions,
   hostOs,
+  theme,
+  onSetTheme,
   launchAtLogin,
   shortcutsPaused,
   notificationsEnabled,
@@ -110,7 +115,6 @@ export function SettingsView({
                     <button
                       type="button"
                       className="secondary"
-                      style={{ padding: "6px 10px", fontSize: 11 }}
                       onClick={() => onSelectProvider(p.id)}
                     >
                       Use folder
@@ -263,6 +267,31 @@ export function SettingsView({
               Window controls use native {isMac ? "CGDisplay / Accessibility" : "Win32 ShowWindow / SetWindowPos"} adapters.
             </span>
           </div>
+        </div>
+      </section>
+
+      <section className="card-panel" aria-label="Appearance">
+        <span className="eyebrow">Appearance</span>
+        <h2 className="panel-title">Theme</h2>
+        <div className="theme-grid" role="radiogroup" aria-label="Theme">
+          {THEMES.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={theme === option.id}
+              className={`theme-card ${theme === option.id ? "active" : ""}`}
+              onClick={() => onSetTheme(option.id)}
+            >
+              <span className="theme-swatch" aria-hidden="true">
+                {option.swatch.map((color) => (
+                  <i key={color} style={{ background: color }} />
+                ))}
+              </span>
+              <strong>{option.label}</strong>
+              <small>{option.note}</small>
+            </button>
+          ))}
         </div>
       </section>
 

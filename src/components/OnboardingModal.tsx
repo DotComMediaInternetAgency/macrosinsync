@@ -185,7 +185,6 @@ export function OnboardingModal({
                     <button
                       type="button"
                       className="primary"
-                      style={{ padding: "6px 10px", fontSize: 11 }}
                       onClick={() => onRequestPermission("accessibility")}
                     >
                       Grant Access
@@ -216,7 +215,6 @@ export function OnboardingModal({
                   <button
                     type="button"
                     className="secondary"
-                    style={{ padding: "6px 10px", fontSize: 11 }}
                     onClick={() => {
                       onNavigateTab("Settings");
                       onClose();

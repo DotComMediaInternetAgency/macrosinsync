@@ -9,6 +9,7 @@ import { MacroWorkspace } from "./components/MacroWorkspace";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { SettingsView } from "./components/SettingsView";
 import { Sidebar } from "./components/Sidebar";
+import { applyTheme } from "./themes";
 import { UpdateBanner, useUpdateStatus } from "./components/UpdateBanner";
 import {
   Action,
@@ -78,6 +79,7 @@ const initialSnapshot: Snapshot = {
   status: "Loading libraries",
   launch_at_login: "off",
   shortcuts_paused: false,
+  theme: "keycap",
   notifications_enabled: true,
   notification_permission: "unavailable",
   check_updates: true,
@@ -171,6 +173,11 @@ export default function App() {
       notify(String(e), true);
     }
   }, [notify]);
+
+  useEffect(() => {
+    // The starting snapshot is a placeholder; wait for the saved choice.
+    if (snapshot !== initialSnapshot) applyTheme(snapshot.theme);
+  }, [snapshot]);
 
   useEffect(() => {
     void refresh();
@@ -352,7 +359,6 @@ export default function App() {
             <button
               type="button"
               className="secondary"
-              style={{ padding: "5px 10px", fontSize: 11 }}
               onClick={() => setShowOnboarding(true)}
             >
               <HelpCircle size={13} /> Guide
@@ -469,6 +475,8 @@ export default function App() {
               hostOs={snapshot.permissions.host_os}
               launchAtLogin={snapshot.launch_at_login}
               shortcutsPaused={snapshot.shortcuts_paused}
+              theme={snapshot.theme}
+              onSetTheme={(theme) => void runCommand("set_theme", { theme })}
               notificationsEnabled={snapshot.notifications_enabled}
               notificationPermission={snapshot.notification_permission}
               checkUpdates={snapshot.check_updates}

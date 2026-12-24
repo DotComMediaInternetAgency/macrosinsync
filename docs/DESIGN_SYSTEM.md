@@ -17,6 +17,12 @@ MacrosInSync is designed as a calm, capable automation desk inspired by the tact
 
 - **Tactile feedback & motion:** Subtle panel/modal entrance transitions, keycap press feedback, and amber/mint execution pulses while a macro runs, all disabled when `prefers-reduced-motion: reduce` is active.
 
+## Themes and controls
+
+`keycap` (default, the palette above), `glass` (Liquid Glass), `midnight`, `graphite` and `daylight` (light). The choice is saved in `preferences.json`; ids are listed in `src/themes.ts` and `THEMES` in `lib.rs`. Each theme overrides the color tokens under `:root[data-theme]` in `src/index.css`, so style with tokens, never literal colors. Liquid Glass frosts panels over an in-app gradient; it does not show the desktop through the window.
+
+Buttons, fields, dropdowns and icon buttons share `--control-h` (34px), `--control-radius` and `--control-font`. Do not override their size inline. Filter and add-action chips are the one compact size, 28px. Checkboxes are drawn as switches.
+
 ## Key states
 
 The UI surfaces empty library onboarding, browser preview mode, macOS Accessibility permission denied recovery, malformed JSON import/load warnings (preserving original files), sync-conflict resolution, and step-indexed macro execution errors.

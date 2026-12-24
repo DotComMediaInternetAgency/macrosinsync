@@ -510,7 +510,6 @@ export function MacroWorkspace({
                 <button
                   type="button"
                   className="secondary"
-                  style={{ padding: "5px 10px", fontSize: 11 }}
                   onClick={() => onExportMacro(activeEntry.macro.id)}
                 >
                   <Upload size={13} /> Export

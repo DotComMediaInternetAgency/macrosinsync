@@ -1,3 +1,5 @@
+import type { ThemeId } from "./themes";
+
 export type WindowActionKind = "maximize" | "restore" | "move_next_monitor";
 
 export type Action =
@@ -82,6 +84,7 @@ export interface Snapshot {
   status: string;
   launch_at_login: "on" | "off" | "needs_approval";
   shortcuts_paused: boolean;
+  theme: ThemeId;
   notifications_enabled: boolean;
   notification_permission:
     | "granted"

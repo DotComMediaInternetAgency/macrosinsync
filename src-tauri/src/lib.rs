@@ -57,6 +57,7 @@ struct Snapshot {
     permissions: PermissionsStatus,
     status: String,
     launch_at_login: LoginItemStatus,
+    theme: String,
     shortcuts_paused: bool,
     notifications_enabled: bool,
     notification_permission: &'static str,
@@ -64,9 +65,10 @@ struct Snapshot {
     install_updates: bool,
 }
 
-#[derive(Clone, Copy, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 struct Preferences {
+    theme: String,
     notifications_enabled: bool,
     shortcuts_paused: bool,
     check_updates: bool,
@@ -76,6 +78,7 @@ struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
+            theme: THEMES[0].into(),
             notifications_enabled: true,
             shortcuts_paused: false,
             check_updates: true,
@@ -83,6 +86,9 @@ impl Default for Preferences {
         }
     }
 }
+
+/// Theme ids known to the UI; the first is the default.
+const THEMES: [&str; 5] = ["keycap", "glass", "midnight", "graphite", "daylight"];
 
 struct TrayItems {
     launch_at_login: CheckMenuItem<Wry>,
@@ -120,7 +126,11 @@ fn preferences_path(root: &Path) -> PathBuf {
 }
 
 fn preferences(state: &AppState) -> Preferences {
-    state.preferences.lock().map(|p| *p).unwrap_or_default()
+    state
+        .preferences
+        .lock()
+        .map(|p| p.clone())
+        .unwrap_or_default()
 }
 
 fn update_preferences(
@@ -128,7 +138,7 @@ fn update_preferences(
     change: impl FnOnce(&mut Preferences),
 ) -> Result<(), String> {
     let mut slot = state.preferences.lock().map_err(|e| e.to_string())?;
-    let mut next = *slot;
+    let mut next = slot.clone();
     change(&mut next);
     let path = preferences_path(&state.root);
     let temporary = path.with_extension("json.tmp");
@@ -625,6 +635,7 @@ fn snapshot(state: &AppState) -> Snapshot {
         permissions,
         status,
         launch_at_login: state.driver.login_item_status(),
+        theme: preferences.theme.clone(),
         shortcuts_paused: preferences.shortcuts_paused,
         notifications_enabled: preferences.notifications_enabled,
         notification_permission: notify::permission(&state.app),
@@ -1452,6 +1463,15 @@ fn set_notifications_enabled(
 }
 
 #[tauri::command]
+fn set_theme(theme: String, state: State<'_, AppState>) -> Result<Snapshot, String> {
+    if !THEMES.contains(&theme.as_str()) {
+        return Err(format!("Unknown theme '{theme}'"));
+    }
+    update_preferences(&state, |p| p.theme = theme)?;
+    Ok(snapshot(&state))
+}
+
+#[tauri::command]
 fn set_update_settings(
     check: bool,
     install: bool,
@@ -1758,7 +1778,7 @@ pub fn run() {
                 last_sync_ms: Mutex::new(sync_cfg.last_sync_ms),
                 driver: Arc::clone(&driver),
                 app: app.handle().clone(),
-                preferences: Mutex::new(saved),
+                preferences: Mutex::new(saved.clone()),
                 shortcut_issues: Mutex::new(Vec::new()),
             });
             after_change(app.handle());
@@ -1940,6 +1960,7 @@ pub fn run() {
             open_login_items,
             set_shortcuts_paused,
             set_notifications_enabled,
+            set_theme,
             set_update_settings,
             get_update_status,
             check_for_updates,
