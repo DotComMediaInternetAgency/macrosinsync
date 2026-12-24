@@ -15,6 +15,7 @@ Computers still on 0.1.0 cannot read encrypted statistics.
 
 ### Changed
 
+- Clicking outside a pop-up no longer closes it, and closing one with unsaved changes asks first.
 - The on/off switch now applies to this computer only.
 
 ### Fixed

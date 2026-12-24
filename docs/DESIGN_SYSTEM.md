@@ -1,5 +1,9 @@
 # Design System
 
+## Pop-ups
+
+A click outside never closes a pop-up; its buttons and `Escape` do, and `Escape` reaches only the top one. A pop-up holding input closes through `useDiscardGuard` (`src/components/Modal.tsx`), which asks before unsaved changes are lost. A background sync must not reset an open form.
+
 ## Product tone
 
 MacrosInSync is designed as a calm, capable automation desk inspired by the tactile keycap artwork in `brand/`: warm matte charcoal surfaces (`#171614`, `#1B1A18`, `#1D1C19`, `#201F1C`), restrained amber primary actions (`#F0AD50`), mint-green live status and step-connector accents (`#71C99A`), tactile `<kbd>` keycap badges, clear labels, and compact controls. Always show what a macro will do before asking the user to run it.
