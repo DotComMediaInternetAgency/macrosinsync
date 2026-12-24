@@ -42,7 +42,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJBOEZGOUU2MkI4QjE2RTIKUldUaUZvc3I1dm1QS3YyY0pEOEtGQ0ExNVlLWjdtNGowZVVkbVdKaW9aRG44Y1R0M0hzM1g0d0IK",
       "endpoints": [
         "https://github.com/DotComMediaInternetAgency/macrosinsync/releases/latest/download/latest.json"
       ]
