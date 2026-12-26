@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-26
+
 ### Added
 
 - The menu bar or notification area icon can animate while a macro runs. Settings → Appearance offers ten styles that rest when idle and animate during a run (picking one plays it once), including a keycap on the run, a running man and a keyboard cat. The still keycap stays the default.
