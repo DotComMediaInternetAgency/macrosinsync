@@ -258,6 +258,11 @@ pub trait PlatformDriver: Send + Sync {
         "This computer".into()
     }
 
+    /// Seconds to add to UTC for local time now.
+    fn utc_offset_secs(&self) -> i64 {
+        0
+    }
+
     fn permission_guide_context(&self) -> PermissionGuideContext {
         PermissionGuideContext {
             accessibility: self.permissions_status().accessibility,

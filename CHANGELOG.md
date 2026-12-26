@@ -2,8 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- The menu bar or notification area icon can animate while a macro runs. Settings → Appearance offers ten styles that rest when idle and animate during a run (picking one plays it once), including a keycap on the run, a running man and a keyboard cat. The still keycap stays the default.
+- More than 450 achievements, serious and playful, each with its own picture, listed by group with what is closest and what was earned last.
+- Achievements for macro runs, typing time saved, weekday streaks and the number of macros used, up to 50,000 runs, plus playful and secret badges and a title for when you have mostly worked lately, with their own sidebar page of badges showing what is unlocked and what is next, and a summary on the Dashboard. What you had already earned is filled in with one summary.
+- Who has unlocked what: each team member's own achievements, as far as the shared daily counts tell.
+- Team achievements, earned together from the day each member joined, on a Community tab.
+- A notification when an achievement is earned, with its own switch under Settings → General. It never asks for notification permission.
+
 ### Changed
 
+- On Windows, the notification area icon is drawn larger, with less empty space around it.
 - A new version is offered in a pop-up with readable release notes, instead of a notice in the page. **Later** closes it; Settings → Updates keeps the button.
 
 ## [0.1.1] - 2026-12-24

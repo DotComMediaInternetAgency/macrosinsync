@@ -15,7 +15,7 @@ Imports are capped at `1 MB`, inspected via `inspect_import_file` before any fil
 
 ## Updates and notifications
 
-Updates are downloaded from this project's GitHub releases over HTTPS and installed only with a valid signature. Notifications carry the macro name and the error, never the text a macro types.
+Updates are downloaded from this project's GitHub releases over HTTPS and installed only with a valid signature. Notifications carry the macro name and the error, never the text a macro types. Achievement notifications carry only the achievement's fixed title or a count, and never ask for notification permission.
 
 ## Computer names in synced files
 

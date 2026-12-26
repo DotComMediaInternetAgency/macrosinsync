@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Settings2,
   FolderOpen,
+  Trophy,
   Users,
 } from "lucide-react";
 import logoMark from "../../brand/logo-mark-dark.png";
@@ -90,6 +91,16 @@ export function Sidebar({
           >
             <Users />
             <span>Community</span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeTab === "Achievements" ? "active" : ""}`}
+            onClick={() => onSelectTab("Achievements")}
+            aria-current={activeTab === "Achievements" ? "page" : undefined}
+          >
+            <Trophy />
+            <span>Achievements</span>
           </button>
 
           <button

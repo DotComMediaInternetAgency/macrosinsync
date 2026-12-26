@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
+  Award,
   Cloud,
   Download,
   FolderPlus,
@@ -22,6 +23,7 @@ import { DashboardView, Range, RangeTabs } from "./components/DashboardView";
 import { Sidebar } from "./components/Sidebar";
 import { Modal, useDiscardGuard } from "./components/Modal";
 import { CommunityView, TeamDialog } from "./components/Community";
+import { AchievementsView } from "./components/Achievements";
 import { useSharing } from "./components/Sharing";
 import { applyTheme } from "./themes";
 import { UpdateBanner, useUpdateStatus } from "./components/UpdateBanner";
@@ -99,8 +101,10 @@ const initialSnapshot: Snapshot = {
   theme: "keycap",
   notifications_enabled: true,
   notification_permission: "unavailable",
+  achievement_notifications: true,
   check_updates: true,
   install_updates: true,
+  tray_icon: "still",
 };
 
 const ONBOARDING_STORAGE_KEY = "macros-in-sync-onboarding-v1";
@@ -121,6 +125,10 @@ const TAB_HEADERS: Record<
     title: "Community",
     subtitle: "Your team's encrypted statistics.",
   },
+  Achievements: {
+    title: "Achievements",
+    subtitle: "What you and your team have unlocked, and what is next.",
+  },
   Libraries: {
     title: "Libraries",
     subtitle:
@@ -140,6 +148,8 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(
     null,
   );
+  // Kept apart from the toast, which the run that earned it would replace.
+  const [achievement, setAchievement] = useState<string | null>(null);
   const [lastRunError, setLastRunError] = useState<string | null>(null);
   const update = useUpdateStatus();
   const [syncing, setSyncing] = useState(false);
@@ -223,6 +233,15 @@ export default function App() {
       unlistenSync = fn;
     });
 
+    let unlistenAchievement: (() => void) | undefined;
+    let achievementTimer: number | undefined;
+    void listen<string>("achievement-unlocked", (event) => {
+      setAchievement(event.payload);
+      window.clearTimeout(achievementTimer);
+      achievementTimer = window.setTimeout(() => setAchievement(null), 8000);
+    }).then((fn) => {
+      unlistenAchievement = fn;
+    });
     void listen("macros-updated", () => void refresh()).then((fn) => {
       unlistenUpdate = fn;
     });
@@ -257,6 +276,8 @@ export default function App() {
       unlistenRun?.();
       unlistenTab?.();
       unlistenSync?.();
+      unlistenAchievement?.();
+      window.clearTimeout(achievementTimer);
       window.clearTimeout(syncTimer);
       window.removeEventListener("focus", onFocus);
     };
@@ -471,8 +492,15 @@ export default function App() {
           <UpdateBanner status={update} />
 
           {tab === "Dashboard" && (
-            <DashboardView days={days} libraries={snapshot.libraries} synced={Boolean(snapshot.sync_path)} />
+            <DashboardView
+              days={days}
+              libraries={snapshot.libraries}
+              synced={Boolean(snapshot.sync_path)}
+              onOpenAchievements={() => setTab("Achievements")}
+            />
           )}
+
+          {tab === "Achievements" && <AchievementsView />}
 
           {tab === "Community" && (
             <CommunityView
@@ -577,6 +605,12 @@ export default function App() {
               onSetTheme={(theme) => void runCommand("set_theme", { theme })}
               notificationsEnabled={snapshot.notifications_enabled}
               notificationPermission={snapshot.notification_permission}
+              achievementNotifications={snapshot.achievement_notifications}
+              onSetAchievementNotifications={(enabled) =>
+                void runCommand("set_achievement_notifications", { enabled })
+              }
+              trayIcon={snapshot.tray_icon}
+              onSetTrayIcon={(style) => void runCommand("set_tray_icon", { style })}
               checkUpdates={snapshot.check_updates}
               installUpdates={snapshot.install_updates}
               update={update}
@@ -717,6 +751,15 @@ export default function App() {
       )}
       {newLibrary.prompt}
 
+      {achievement && (
+        <div className="toast achievement" role="status" aria-live="polite">
+          <Award size={16} aria-hidden="true" />
+          <span>{achievement}</span>
+          <button type="button" aria-label="Dismiss achievement" onClick={() => setAchievement(null)}>
+            <X size={15} />
+          </button>
+        </div>
+      )}
       {toast && (
         <div
           className={`toast ${toast.isError ? "error" : ""}`}

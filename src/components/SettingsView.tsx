@@ -20,6 +20,7 @@ import {
 import { THEMES, ThemeId } from "../themes";
 import { describeUpdate, UpdateButton } from "./UpdateBanner";
 import { EncryptionCard } from "./Sharing";
+import { TrayIconPicker } from "./TrayIconPicker";
 
 const PAGES = [
   ["general", "General", SlidersHorizontal],
@@ -51,6 +52,9 @@ interface SettingsViewProps {
   shortcutsPaused: boolean;
   notificationsEnabled: boolean;
   notificationPermission: Snapshot["notification_permission"];
+  achievementNotifications: boolean;
+  trayIcon: string;
+  onSetTrayIcon: (style: string) => void;
   checkUpdates: boolean;
   installUpdates: boolean;
   update: UpdateStatus | null;
@@ -58,6 +62,7 @@ interface SettingsViewProps {
   onOpenLoginItems: () => void;
   onSetShortcutsPaused: (paused: boolean) => void;
   onSetNotifications: (enabled: boolean) => void;
+  onSetAchievementNotifications: (enabled: boolean) => void;
   onSetUpdateSettings: (check: boolean, install: boolean) => void;
 }
 
@@ -84,6 +89,9 @@ export function SettingsView({
   shortcutsPaused,
   notificationsEnabled,
   notificationPermission,
+  achievementNotifications,
+  trayIcon,
+  onSetTrayIcon,
   checkUpdates,
   installUpdates,
   update,
@@ -91,6 +99,7 @@ export function SettingsView({
   onOpenLoginItems,
   onSetShortcutsPaused,
   onSetNotifications,
+  onSetAchievementNotifications,
   onSetUpdateSettings,
 }: SettingsViewProps) {
   const isMac = permissions.host_os === "macos";
@@ -293,6 +302,10 @@ export function SettingsView({
         </section>
         )}
 
+        {page === "appearance" && (
+          <TrayIconPicker isMac={isMac} selected={trayIcon} onSelect={onSetTrayIcon} />
+        )}
+
         {page === "general" && (
         <section className="card-panel" aria-label="Startup and background">
           <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>Startup & Background</h2>
@@ -345,6 +358,21 @@ export function SettingsView({
               type="checkbox"
               checked={notificationsEnabled}
               onChange={(event) => onSetNotifications(event.target.checked)}
+            />
+          </label>
+          <label className="setting-row">
+            <span>
+              <strong>Achievement notifications</strong>
+              <small>
+                {notificationsEnabled
+                  ? "When you or your team earn one."
+                  : "Shown in the window only while notifications are off."}
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              checked={achievementNotifications}
+              onChange={(event) => onSetAchievementNotifications(event.target.checked)}
             />
           </label>
         </section>

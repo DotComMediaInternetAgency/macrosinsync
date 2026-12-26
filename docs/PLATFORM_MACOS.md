@@ -18,7 +18,7 @@ Asking for Accessibility calls `CGRequestPostEventAccess`, which lists MacrosInS
 
 ## Provider folders & tray behavior
 
-Detects `~/Library/CloudStorage/*` entries for OneDrive, Dropbox, Google Drive, and MEGA plus fallback home folders (`~/OneDrive`, `~/MEGA`), checks directory writability and running sync-client processes on snapshot refresh, and lets users pick any custom folder. Closing the main window hides to the macOS menu bar using `brand/concepts/keycap-monogram/menubar-template-32.png` with Tauri's templated icon API; the template is monochrome and adapts to the menu bar appearance. Dock reopen (`RunEvent::Reopen`) and tray actions restore via `app.show()` + `unminimize` + `show` + `set_focus`. See [Brand and Asset Guidelines](BRAND_GUIDELINES.md) for the shared icon contract.
+Detects `~/Library/CloudStorage/*` entries for OneDrive, Dropbox, Google Drive, and MEGA plus fallback home folders (`~/OneDrive`, `~/MEGA`), checks directory writability and running sync-client processes on snapshot refresh, and lets users pick any custom folder. Closing the main window hides to the macOS menu bar using `brand/concepts/keycap-monogram/menubar-template-32.png` with Tauri's templated icon API; the template is monochrome and adapts to the menu bar appearance. An animation chosen under Settings → Appearance replaces it with 44 px template frames that move while a macro runs. Dock reopen (`RunEvent::Reopen`) and tray actions restore via `app.show()` + `unminimize` + `show` + `set_focus`. See [Brand and Asset Guidelines](BRAND_GUIDELINES.md) for the shared icon contract.
 
 ## Current status
 

@@ -17,6 +17,7 @@ use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{class, msg_send};
 use objc2_foundation::{
     NSActivityOptions, NSAppleEventDescriptor, NSAppleEventManager, NSProcessInfo, NSString,
+    NSTimeZone,
 };
 use objc2_service_management::{SMAppService, SMAppServiceStatus};
 
@@ -445,6 +446,10 @@ impl PlatformDriver for MacOsDriver {
             thread::sleep(Duration::from_millis(25));
         }
         false
+    }
+
+    fn utc_offset_secs(&self) -> i64 {
+        NSTimeZone::localTimeZone().secondsFromGMT() as i64
     }
 
     fn device_name(&self) -> String {

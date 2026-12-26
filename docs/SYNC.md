@@ -33,11 +33,25 @@ With encryption on (Settings → Sync), a computer writes `stats/<device id>.enc
 
 ## Team statistics
 
-A team is a `team` folder, created inside the sync folder and shareable on its own, plus a random key given out as a `mis-team-` invite code. Each computer writes only `team/<random id>.mis`: a chosen name and, per UTC day, runs, failures and characters typed. Macro names are included only if the member opts in; macro text never. Computers using one name are counted as one person. **Leave** removes this computer's file and key. A member's name starts as the computer's name.
+A team is a `team` folder, created inside the sync folder and shareable on its own, plus a random key given out as a `mis-team-` invite code. Each computer writes only `team/<random id>.mis`: a chosen name, the day that computer joined and, per UTC day, runs, failures and characters typed. Macro names are included only if the member opts in; macro text never. Computers using one name are counted as one person. **Leave** removes this computer's file and key. A member's name starts as the computer's name.
 
 The creator's computer also writes `team/team.info` (encrypted: the team's name and whether it is closed) and can manage the team. **Remove** deletes that member's files and makes a new key; **New invite code** only changes the key. Members who stay enter the new code, and until then are missing from the figures. A computer that cannot open `team.info` writes nothing. **Delete team** marks it closed and removes every member's file from the folder; each person keeps their own history. These are the only times one computer removes another's file. Being the creator is recorded on that computer, not proven cryptographically.
 
 Every member holds the same key, so anyone with the key and the folder can read all of it, and could forge another member's file. Removing someone changes the key, but what they already saw stays seen, and they should also lose access to the folder in the cloud app. The cloud provider still sees file sizes and times.
+
+## Achievements
+
+The list is in `src-tauri/src/achievements/catalog.rs`: families of rising steps, and one-offs for hours, months, dates and famous numbers of runs (361 personal, 101 team). An id is never renamed or reused, so that what was earned stays earned. Macros built and shortcuts set are counted from your libraries.
+
+Progress is worked out from the statistics above: personal achievements from all your computers' files, team achievements from the team folder. Nothing is written to the sync or team folder for them. Each computer keeps what it has seen earned, and when, in `achievements.json` in app data, so an achievement stays when history expires, a member leaves or a key is missing. Other computers and teammates are picked up about every five minutes.
+
+- Personal: runs, time saved (200 characters a minute, as on the Dashboard), weekdays in a row with a run (weekends neither count nor break it; the current time-zone offset is used for all history) and different macros used. A computer announces only what its own run earned.
+- Playful badges come from the hourly history (about 400 days) in local time, using the current offset for all of it: times of day, weekdays, dates, bursts, breaks and computers. Secret ones are unnamed until earned. The style title describes the last 30 days (at least 20 runs) and is not stored.
+- Adding rules raises the catalog number in `achievements.json`, so what is already met is announced once as a number.
+- Team: pooled runs and time saved, and every member (at least two) running a macro within seven UTC days. A member's file records the day they joined, and counting starts there. Members who joined before this was recorded count in full.
+- Limits: team history covers about 400 days, so team totals are not lifetime figures. As with all team figures, any key holder could forge them.
+- By member: each person's own achievements are worked out on your computer from the daily counts they already share (computers with one name together), so nothing extra is written. Times of day and macro-based ones are left out, days are UTC, and it can differ from what their computer shows. A secret is named only once you have earned it.
+- What was already earned the first time, or on joining a team, is announced once as a number.
 
 ## Renaming and deleting libraries
 

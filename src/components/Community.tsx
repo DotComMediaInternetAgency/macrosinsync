@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   AlertTriangle,
   ArrowLeft,
+  Award,
   BarChart3,
   Check,
   KeyRound,
@@ -20,9 +21,10 @@ import {
 import { Bars, Range } from "./DashboardView";
 import { ActionModal, CodeModal, SharingStatus, TEAM_DETAIL, useLive } from "./Sharing";
 import { Notice } from "./Notice";
+import { TeamAchievements } from "./Achievements";
 
 export type TeamDialog = "create" | "join" | "invite" | "share" | "rename" | "rekey" | "newcode" | "close" | "leave";
-type Page = "overview" | "members" | "manage";
+type Page = "overview" | "members" | "achievements" | "manage";
 
 interface TeamDay {
   runs: number;
@@ -48,6 +50,7 @@ const DAY_MS = 86_400_000;
 const PAGES = [
   ["overview", "Overview", BarChart3],
   ["members", "Members", Users],
+  ["achievements", "Achievements", Award],
   ["manage", "Manage", Settings2],
 ] as const;
 
@@ -219,7 +222,8 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
         <span>Share macro names (they may reveal clients or projects)</span>
       </label>
       <p className="dialog-text">
-        Your team sees this name and runs, failures and characters typed per day. Macro text is never shared.
+        Your team sees this name, the day you joined, and runs, failures and characters typed per day. Macro text is
+        never shared.
       </p>
     </>
   );
@@ -395,6 +399,8 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
               </section>
             </>
           )}
+
+          {page === "achievements" && <TeamAchievements />}
 
           {page === "manage" && (
             <>

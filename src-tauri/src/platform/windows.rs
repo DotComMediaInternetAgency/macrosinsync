@@ -15,6 +15,7 @@ use windows_sys::Win32::System::Registry::{
     RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ,
     RRF_RT_REG_BINARY, RRF_RT_REG_SZ,
 };
+use windows_sys::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, VK_CONTROL,
@@ -179,6 +180,19 @@ impl PlatformDriver for WindowsDriver {
             thread::sleep(Duration::from_millis(25));
         }
         false
+    }
+
+    fn utc_offset_secs(&self) -> i64 {
+        // SAFETY: the call only fills the zeroed structure passed to it.
+        let mut zone: TIME_ZONE_INFORMATION = unsafe { std::mem::zeroed() };
+        let season = unsafe { GetTimeZoneInformation(&mut zone) };
+        // Windows gives minutes to add to local time to reach UTC.
+        let extra = match season {
+            1 => zone.StandardBias,
+            2 => zone.DaylightBias,
+            _ => 0,
+        };
+        -i64::from(zone.Bias + extra) * 60
     }
 
     fn device_name(&self) -> String {

@@ -5,7 +5,7 @@ use tauri::AppHandle;
 
 #[cfg(target_os = "macos")]
 mod imp {
-    use std::sync::atomic::{AtomicU8, Ordering};
+    use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 
     use block2::RcBlock;
     use objc2::runtime::Bool;
@@ -80,18 +80,44 @@ mod imp {
         authorized(|| {});
     }
 
+    fn deliver(title: &str, body: &str) {
+        let content = UNMutableNotificationContent::new();
+        content.setTitle(&NSString::from_str(title));
+        content.setBody(&NSString::from_str(body));
+        // Two sent in the same millisecond must not replace each other.
+        static SENT: AtomicU64 = AtomicU64::new(0);
+        let id = NSString::from_str(&format!(
+            "misy-{}-{}",
+            crate::model::now_millis(),
+            SENT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let request =
+            UNNotificationRequest::requestWithIdentifier_content_trigger(&id, &content, None);
+        UNUserNotificationCenter::currentNotificationCenter()
+            .addNotificationRequest_withCompletionHandler(&request, None);
+    }
+
     pub fn send(_app: &AppHandle, title: &str, body: &str) {
         let (title, body) = (title.to_string(), body.to_string());
-        authorized(move || {
-            let content = UNMutableNotificationContent::new();
-            content.setTitle(&NSString::from_str(&title));
-            content.setBody(&NSString::from_str(&body));
-            let id = NSString::from_str(&format!("misy-{}", crate::model::now_millis()));
-            let request =
-                UNNotificationRequest::requestWithIdentifier_content_trigger(&id, &content, None);
-            UNUserNotificationCenter::currentNotificationCenter()
-                .addNotificationRequest_withCompletionHandler(&request, None);
+        authorized(move || deliver(&title, &body));
+    }
+
+    pub fn send_if_allowed(_app: &AppHandle, title: &str, body: &str) {
+        if !bundled() {
+            return;
+        }
+        let (title, body) = (title.to_string(), body.to_string());
+        let handler = RcBlock::new(move |settings: NonNull<UNNotificationSettings>| {
+            // SAFETY: the system passes a valid object for the call.
+            let status = unsafe { settings.as_ref() }.authorizationStatus();
+            if status != UNAuthorizationStatus::NotDetermined
+                && status != UNAuthorizationStatus::Denied
+            {
+                deliver(&title, &body);
+            }
         });
+        UNUserNotificationCenter::currentNotificationCenter()
+            .getNotificationSettingsWithCompletionHandler(&handler);
     }
 }
 
@@ -112,6 +138,10 @@ mod imp {
             eprintln!("MacrosInSync: notification failed: {error}");
         }
     }
+
+    pub fn send_if_allowed(app: &AppHandle, title: &str, body: &str) {
+        send(app, title, body);
+    }
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
@@ -123,6 +153,7 @@ mod imp {
     }
     pub fn request(_app: &AppHandle) {}
     pub fn send(_app: &AppHandle, _title: &str, _body: &str) {}
+    pub fn send_if_allowed(_app: &AppHandle, _title: &str, _body: &str) {}
 }
 
 pub fn permission(app: &AppHandle) -> &'static str {
@@ -135,4 +166,9 @@ pub fn request(app: &AppHandle) {
 
 pub fn send(app: &AppHandle, title: &str, body: &str) {
     imp::send(app, title, body);
+}
+
+/// Sends only where notifications are already allowed, without asking.
+pub fn send_if_allowed(app: &AppHandle, title: &str, body: &str) {
+    imp::send_if_allowed(app, title, body);
 }

@@ -15,6 +15,7 @@ Use this document with [STANDARDS.md](STANDARDS.md), [BRAND_GUIDELINES.md](BRAND
     - `windows.rs`: `windows-sys` `SendInput` Unicode/virtual-key injection, `EnumDisplayMonitors`, `ShowWindow`, `SetWindowPos` across monitor work areas, the `HKCU` Run login entry, and `CreateToolhelp32Snapshot` process detection.
 - `src-tauri/src/lib.rs` owns Tauri commands, global shortcut registration/execution, system tray integration (`TrayIconBuilder`), background sync folder watching (`start_sync_watcher`), atomic file persistence, backups, and sync folder orchestration.
 - `src-tauri/src/sync.rs` owns sync folder reconciliation; the decision itself is the pure `plan_sync` in `model.rs`.
+- `src-tauri/src/achievements.rs` owns achievement rules, `achievements.json` and announcements. Rules are derived from statistics; do not add tracking or write to the sync folder for them.
 - `src-tauri/src/notify.rs` owns native notifications (`UNUserNotificationCenter` on macOS, the Tauri plugin on Windows).
 - `src-tauri/src/update.rs` owns update checks, download and install.
 - Keep cloud provider clients outside the app; use their local folders unless a separately approved API integration is designed.

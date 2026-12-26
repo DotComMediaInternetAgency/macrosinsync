@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AlertTriangle, Calendar, CalendarDays, CalendarRange, Clock, Type, Zap } from "lucide-react";
 import { LibraryInfo, StatsReport } from "../types";
+import { AchievementsCard } from "./Achievements";
 
 const RANGES = [7, 30, 90] as const;
 const RANGE_ICONS = { 7: CalendarDays, 30: CalendarRange, 90: Calendar };
@@ -103,9 +104,10 @@ interface DashboardProps {
   libraries: LibraryInfo[];
   synced: boolean;
   days: Range;
+  onOpenAchievements: () => void;
 }
 
-export function DashboardView({ libraries, synced, days }: DashboardProps) {
+export function DashboardView({ libraries, synced, days, onOpenAchievements }: DashboardProps) {
   const [report, setReport] = useState<StatsReport>({ device_id: "", devices: [] });
   const [hover, setHover] = useState<number | null>(null);
 
@@ -161,6 +163,8 @@ export function DashboardView({ libraries, synced, days }: DashboardProps) {
           </div>
         ))}
       </div>
+
+      <AchievementsCard onOpen={onOpenAchievements} />
 
       <section className="card-panel" aria-label="Runs per day">
         <h2 className="panel-title">Runs per day</h2>

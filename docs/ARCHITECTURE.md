@@ -28,10 +28,13 @@ flowchart LR
 | `src-tauri/src/local.rs` | This computer's own shortcuts and switches, and which macro each shortcut runs here. |
 | `src-tauri/src/sharing.rs`, `team.rs`, `vault.rs`, `keystore.rs` | Encryption settings and commands, team files, sealing, and where keys are kept. |
 | `src-tauri/src/sync.rs` | Three-way reconciliation with the sync folder. |
+| `src-tauri/src/achievements.rs` | Achievement rules (pure, over usage statistics), the local record of what was earned, and when to announce it. |
 | `src-tauri/src/notify.rs`, `update.rs` | Native notifications; signed updates from GitHub releases. |
 | Community service (future) | Search, publishing, accounts, moderation, version metadata, and abuse reporting. Not yet built and never allowed to trigger local execution remotely. |
 
 ## Brand asset integration
+
+`src-tauri/src/tray_anim.rs` owns the tray icon: one thread waits for macro runs and swaps the frames of the chosen style every 100 ms, for at least 1.5 s per run, then returns to the style's resting picture. Choosing a style plays it once for the same minimum time. The choice is stored as `tray_icon` in this computer's preferences and is not synced.
 
 Keycap Monogram is the shared identity. The sidebar uses `brand/logo-mark-dark.png`; native tray asset selection is platform-specific and documented in [Brand Guidelines](BRAND_GUIDELINES.md), [PLATFORM_MACOS.md](PLATFORM_MACOS.md), and [PLATFORM_WINDOWS.md](PLATFORM_WINDOWS.md). The default Tauri bundle icons are configured in `src-tauri/tauri.conf.json` and currently use the dark app icon exports. Artwork in `brand/` is the source for product identity; platform-ready assets under `src-tauri/icons/` are bundle inputs.
 

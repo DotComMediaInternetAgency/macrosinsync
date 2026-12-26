@@ -91,6 +91,8 @@ pub struct Day {
 pub struct Member {
     pub name: String,
     pub updated_at_ms: u64,
+    /// Team achievements count from this day; 0 counts everything.
+    pub joined_day: u64,
     /// Days since the Unix epoch. Hours would show when someone works.
     pub days: BTreeMap<u64, Day>,
 }
@@ -112,6 +114,7 @@ pub fn summary(stats: &DeviceStats, name: &str, share_names: bool) -> Member {
     Member {
         name: name.into(),
         updated_at_ms: stats.updated_at_ms,
+        joined_day: 0,
         days,
     }
 }

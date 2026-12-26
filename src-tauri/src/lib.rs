@@ -1,3 +1,4 @@
+mod achievements;
 mod keystore;
 mod local;
 mod model;
@@ -8,6 +9,8 @@ mod sharing;
 mod stats;
 mod sync;
 mod team;
+mod tray_anim;
+mod tray_frames;
 mod update;
 mod vault;
 
@@ -72,8 +75,10 @@ struct Snapshot {
     shortcuts_paused: bool,
     notifications_enabled: bool,
     notification_permission: &'static str,
+    achievement_notifications: bool,
     check_updates: bool,
     install_updates: bool,
+    tray_icon: String,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -81,9 +86,11 @@ struct Snapshot {
 struct Preferences {
     theme: String,
     notifications_enabled: bool,
+    achievement_notifications: bool,
     shortcuts_paused: bool,
     check_updates: bool,
     install_updates: bool,
+    tray_icon: String,
 }
 
 impl Default for Preferences {
@@ -91,9 +98,11 @@ impl Default for Preferences {
         Self {
             theme: THEMES[0].into(),
             notifications_enabled: true,
+            achievement_notifications: true,
             shortcuts_paused: false,
             check_updates: true,
             install_updates: true,
+            tray_icon: tray_anim::STILL.into(),
         }
     }
 }
@@ -136,6 +145,7 @@ struct AppState {
     overrides: Mutex<local::Overrides>,
     overrides_issue: Option<LoadIssue>,
     sharing: sharing::Sharing,
+    achievements: Mutex<achievements::Record>,
 }
 
 /// The libraries as they behave on this computer.
@@ -711,8 +721,10 @@ fn snapshot(state: &AppState) -> Snapshot {
         shortcuts_paused: preferences.shortcuts_paused,
         notifications_enabled: preferences.notifications_enabled,
         notification_permission: notify::permission(&state.app),
+        achievement_notifications: preferences.achievement_notifications,
         check_updates: preferences.check_updates,
         install_updates: preferences.install_updates,
+        tray_icon: tray_anim::known_style(&preferences.tray_icon).into(),
     }
 }
 
@@ -721,7 +733,9 @@ fn execute_macro_def(driver: &dyn PlatformDriver, m: &MacroDef) -> Result<(), St
     if MACRO_RUNNING.swap(true, Ordering::SeqCst) {
         return Err("Another macro is still running.".into());
     }
+    let animation = tray_anim::running();
     let result = run_actions(driver, m);
+    drop(animation);
     MACRO_RUNNING.store(false, Ordering::SeqCst);
     result
 }
@@ -1310,6 +1324,8 @@ fn record_run(app: &AppHandle, m: &MacroDef, ok: bool) {
     sharing::publish(&state, &stats);
     update_tooltip(app, &stats);
     let _ = app.emit("stats-updated", ());
+    drop(stats);
+    achievements::check_later(app, ok);
 }
 
 /// The Windows notification area shows the tooltip on hover.
@@ -1808,11 +1824,34 @@ fn set_notifications_enabled(
 }
 
 #[tauri::command]
+fn set_achievement_notifications(
+    enabled: bool,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Snapshot, String> {
+    update_preferences(&state, |p| p.achievement_notifications = enabled)?;
+    if enabled {
+        notify::request(&app);
+    }
+    Ok(snapshot(&state))
+}
+
+#[tauri::command]
 fn set_theme(theme: String, state: State<'_, AppState>) -> Result<Snapshot, String> {
     if !THEMES.contains(&theme.as_str()) {
         return Err(format!("Unknown theme '{theme}'"));
     }
     update_preferences(&state, |p| p.theme = theme)?;
+    Ok(snapshot(&state))
+}
+
+#[tauri::command]
+fn set_tray_icon(style: String, state: State<'_, AppState>) -> Result<Snapshot, String> {
+    if !tray_anim::is_style(&style) {
+        return Err(format!("Unknown tray icon '{style}'"));
+    }
+    update_preferences(&state, |p| p.tray_icon = style.clone())?;
+    tray_anim::select(&style);
     Ok(snapshot(&state))
 }
 
@@ -1934,6 +1973,8 @@ fn dir_fingerprint(dir: &Path) -> BTreeMap<String, (u64, u128)> {
 /// Watches the sync folder, and restores what sleep or a screen lock can drop.
 fn start_watcher(app: AppHandle) {
     const TICK: Duration = Duration::from_secs(4);
+    // Other computers and teammates are picked up about every five minutes.
+    const ACHIEVEMENT_TICKS: u32 = 75;
     let _ = thread::Builder::new()
         .name("macros-watcher".into())
         .spawn(move || {
@@ -1948,9 +1989,16 @@ fn start_watcher(app: AppHandle) {
                 .permissions_status()
                 .accessibility;
 
+            let mut ticks = 0;
+
             loop {
                 thread::sleep(TICK);
                 let state = app.state::<AppState>();
+
+                if ticks % ACHIEVEMENT_TICKS == 0 {
+                    achievements::check_later(&app, false);
+                }
+                ticks = (ticks + 1) % ACHIEVEMENT_TICKS;
 
                 // A tick far later than asked means the computer slept.
                 let now = SystemTime::now();
@@ -2139,6 +2187,7 @@ pub fn run() {
                 error,
             });
             let sharing = sharing::Sharing::load(&root);
+            let achievements = achievements::Record::load(&root);
             app.manage(AppState {
                 libraries: Mutex::new(libraries),
                 load_issues: Mutex::new(load_issues),
@@ -2153,6 +2202,7 @@ pub fn run() {
                 overrides: Mutex::new(overrides),
                 overrides_issue,
                 sharing,
+                achievements: Mutex::new(achievements),
             });
             after_change(app.handle());
             refresh_hotkeys(app.handle());
@@ -2225,14 +2275,13 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .tooltip("MacrosInSync");
 
+            // The item must be created with its picture: macOS does not show one
+            // that starts empty, even when a picture is set afterwards.
+            let icon = tray_anim::resting(&saved.tray_icon);
             #[cfg(target_os = "macos")]
-            let tray_builder = tray_builder.icon_templated(tauri::include_image!(
-                "../brand/concepts/keycap-monogram/menubar-template-32.png"
-            ));
+            let tray_builder = tray_builder.icon_templated(icon);
             #[cfg(not(target_os = "macos"))]
-            let tray_builder = tray_builder.icon(tauri::include_image!(
-                "../brand/concepts/keycap-monogram/symbol-on-dark-32.png"
-            ));
+            let tray_builder = tray_builder.icon(icon);
 
             tray_builder
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -2303,6 +2352,7 @@ pub fn run() {
                     }
                 })
                 .build(app)?;
+            tray_anim::start(app.handle().clone(), &saved.tray_icon);
 
             start_watcher(app.handle().clone());
             update::start(app.handle().clone());
@@ -2332,6 +2382,8 @@ pub fn run() {
             append_text_action,
             run_macro,
             get_stats,
+            achievements::get_achievements,
+            achievements::get_member_achievements,
             sharing::get_sharing,
             sharing::enable_stats_encryption,
             sharing::enter_stats_key,
@@ -2365,7 +2417,9 @@ pub fn run() {
             open_login_items,
             set_shortcuts_paused,
             set_notifications_enabled,
+            set_achievement_notifications,
             set_theme,
+            set_tray_icon,
             set_update_settings,
             get_update_status,
             check_for_updates,

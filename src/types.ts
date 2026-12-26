@@ -148,8 +148,38 @@ export interface Snapshot {
     | "unknown"
     | "system"
     | "unavailable";
+  achievement_notifications: boolean;
   check_updates: boolean;
   install_updates: boolean;
+  tray_icon: string;
+}
+
+export interface Achievement {
+  id: string;
+  /** The picture on its badge. */
+  art: string;
+  title: string;
+  detail: string;
+  group: string;
+  /** Position in its family, from 0, and how many the family has. */
+  level: number;
+  levels: number;
+  /** Still unnamed. */
+  secret: boolean;
+  progress: number;
+  target: number;
+  /** What one displayed unit is worth: characters in an hour, otherwise 1. */
+  per_unit: number;
+  unlocked: boolean;
+  unlocked_at_ms: number | null;
+}
+
+export interface AchievementReport {
+  personal: Achievement[];
+  /** Null outside a team, or while its statistics cannot be read. */
+  team: Achievement[] | null;
+  /** Null until there are enough recent runs to tell. */
+  style: { title: string; detail: string } | null;
 }
 
 export interface UpdateStatus {
@@ -190,7 +220,7 @@ export interface MacroRunEvent {
   message: string;
 }
 
-export type NavTab = "Dashboard" | "My Macros" | "Community" | "Libraries" | "Settings";
+export type NavTab = "Dashboard" | "My Macros" | "Community" | "Achievements" | "Libraries" | "Settings";
 
 export function actionTitle(action: Action): string {
   switch (action.kind) {

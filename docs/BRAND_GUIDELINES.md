@@ -13,11 +13,17 @@ The source PNGs and exported sizes are in [`../brand/concepts/keycap-monogram/`]
 | App icon, dark treatment | `app-icon-dark.png` | Default dark keycap app icon; source artwork for dark app icon exports. |
 | App icon, light treatment | `app-icon-light.png` | Alternate app icon artwork for light presentations and future platform-specific packaging. |
 | Dark mark on a light surface | `symbol-on-light.png` | Transparent symbol where the surrounding UI or surface is light. |
-| Light mark on a dark surface | `symbol-on-dark.png` | Transparent symbol where the surrounding UI or surface is dark; used by the Windows tray. |
+| Light mark on a dark surface | `symbol-on-dark.png` | Transparent symbol where the surrounding UI or surface is dark; source of the Windows tray export. |
 | macOS menu bar | `menubar-template.png` or a size-specific `menubar-template-*.png` | Monochrome alpha template. macOS tints the visible shape for the current menu bar appearance. |
-| Windows tray | `symbol-on-dark-*.png` or `symbol-on-dark.ico` | Color symbol with transparent padding for notification area use. |
+| Windows tray | `tray-windows-32.png` | Color symbol cropped from `symbol-on-dark.png` with about 1 px of transparent margin at 32 px, so it is not drawn small in the notification area. |
 
-At runtime, the macOS menu-bar item uses `menubar-template-32.png` with Tauri's templated icon API. The Windows tray uses `symbol-on-dark-32.png`. The bundle icon list in `src-tauri/tauri.conf.json` points at `src-tauri/icons/icon.icns`, `icon.ico`, and `icon.png`; these are the dark treatment. The light app icon is provided as artwork and is not currently selected by the shared Tauri bundle config.
+At runtime, the macOS menu-bar item uses `menubar-template-32.png` with Tauri's templated icon API. The Windows tray uses `tray-windows-32.png`. The bundle icon list in `src-tauri/tauri.conf.json` points at `src-tauri/icons/icon.icns`, `icon.ico`, and `icon.png`; these are the dark treatment. The light app icon is provided as artwork and is not currently selected by the shared Tauri bundle config.
+
+## Animated tray icons
+
+The still keycap above is the default. Settings → Appearance also offers ten optional animations, which play only while a macro runs. Their frames are in `brand/tray-animations/<style>/`: a resting picture and eight moving frames, as 44 px monochrome templates (`mac-rest.png`, `mac-0.png` to `mac-7.png`) and 32 px colour images (`win-*.png`). The resting picture shows whenever no macro is running, so it must read as still (standing, sitting or asleep).
+
+`brand/tray-animations/generate.py` draws every frame and writes `src-tauri/src/tray_frames.rs`; change the script and run it instead of editing its output. A new style also needs an entry in `src/components/TrayIconPicker.tsx`. These characters are decoration for the tray only and do not replace the Keycap Monogram anywhere else.
 
 ## UI placement
 
@@ -32,7 +38,7 @@ At runtime, the macOS menu-bar item uses `menubar-template-32.png` with Tauri's 
 
 - Keep PNG as the canonical visual format for brand artwork. ICO/ICNS files and size-specific PNGs are exports for platform integration.
 - Preserve transparent backgrounds on symbol and template assets. Keep the macOS template monochrome by shape/alpha; do not use its RGB colors to communicate status.
-- Keep the supplied size exports in the same concept folder and preserve descriptive filenames (`symbol-on-light`, `symbol-on-dark`, and `menubar-template`).
+- Keep the supplied size exports in the same concept folder and preserve descriptive filenames (`symbol-on-light`, `symbol-on-dark`, `tray-windows`, and `menubar-template`).
 - When replacing selected artwork, update the brand concept index, the app UI references, Tauri tray references, README, design system, and relevant platform specifications in the same change.
 - Do not silently swap the selected identity or delete the alternate concepts. Mark concepts as selected, alternate, or retired in the brand index.
 

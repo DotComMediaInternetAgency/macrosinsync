@@ -29,6 +29,9 @@ struct Membership {
     /// This computer made the team and manages it.
     #[serde(default)]
     creator: bool,
+    /// The UTC day this computer joined; 0 for memberships from before.
+    #[serde(default)]
+    joined_day: u64,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -158,7 +161,8 @@ pub fn publish(state: &AppState, stats: &DeviceStats) {
             InfoState::Locked => false,
         };
         if membership.folder.is_dir() && welcome {
-            let member = team::summary(stats, &membership.name, membership.share_names);
+            let mut member = team::summary(stats, &membership.name, membership.share_names);
+            member.joined_day = membership.joined_day;
             if let Err(error) =
                 team::publish(&membership.folder, &membership.file_id, &key, &member)
             {
@@ -173,6 +177,20 @@ fn republish(state: &AppState, app: &AppHandle) -> Result<(), String> {
     publish(state, &stats);
     let _ = app.emit("stats-updated", ());
     Ok(())
+}
+
+/// This computer's membership and the members' statistics, while the team is
+/// open and can be read.
+pub fn team_members(state: &AppState) -> Option<(String, Vec<(String, team::Member)>)> {
+    let membership = state.sharing.config().team?;
+    let key = state.sharing.team_key()?;
+    let open = match team::info(&membership.folder, &key) {
+        InfoState::Missing => membership.folder.is_dir(),
+        InfoState::Open(info) => !info.closed,
+        InfoState::Locked => false,
+    };
+    let members = team::read(&membership.folder, &key).0;
+    (open && !members.is_empty()).then_some((membership.file_id, members))
 }
 
 #[derive(Serialize)]
@@ -384,6 +402,7 @@ fn join(
         name,
         share_names,
         creator,
+        joined_day: crate::model::now_millis() / 86_400_000,
     });
     state.sharing.save(&state.root, config)?;
     republish(state, app)

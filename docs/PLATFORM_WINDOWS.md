@@ -14,7 +14,7 @@ Typing waits for modifiers to be released (`GetAsyncKeyState`). Launch at login 
 
 ## Provider folders & tray behavior
 
-Uses `%OneDrive%` when set and standard `%USERPROFILE%` paths (`OneDrive`, `Dropbox`, `Google Drive`, `MEGA`) as suggestions, checks folder writability and running sync processes via native Win32 `CreateToolhelp32Snapshot`, and lets users pick any custom folder. Closing the window hides to the Windows notification area using `brand/concepts/keycap-monogram/symbol-on-dark-32.png` so global hotkeys and folder sync remain active. This is the light mark on a transparent background for contrast on the dark Windows tray surface; see [Brand and Asset Guidelines](BRAND_GUIDELINES.md).
+Uses `%OneDrive%` when set and standard `%USERPROFILE%` paths (`OneDrive`, `Dropbox`, `Google Drive`, `MEGA`) as suggestions, checks folder writability and running sync processes via native Win32 `CreateToolhelp32Snapshot`, and lets users pick any custom folder. Closing the window hides to the Windows notification area using `brand/concepts/keycap-monogram/tray-windows-32.png` so global hotkeys and folder sync remain active. This is the light mark, cropped close so it stays legible at tray size, on a transparent background for contrast on the dark Windows tray surface; see [Brand and Asset Guidelines](BRAND_GUIDELINES.md). An animation chosen under Settings → Appearance replaces it with 32 px colour frames that move while a macro runs; Windows shows no movement while the icon is in the closed hidden-icons overflow.
 
 ## Current status
 

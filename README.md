@@ -30,12 +30,13 @@ MacrosInSync is a Tauri desktop application for macOS and Windows. It stores ver
 | Cloud folder sync | Available | Detect local OneDrive, Dropbox, Google Drive, and MEGA folders (plus running client process & writability) or pick a custom folder; apply one-sided changes and flag two-sided ones, at startup, on demand, and via a background folder watcher (`4s` poll); preserve configured paths if offline; register non-colliding remote hotkeys; mirror writes atomically; and resolve `(sync copy)` conflicts with timestamped local backups. |
 | Library files | Available | Export a library, and import one on the Libraries page after inspecting author, version, every step, shortcut collisions and unsupported actions. Libraries and their files can be renamed and deleted. An online catalog is not built. |
 | Background and login | Available | Optional launch at login, hidden start, one running copy, shortcuts re-registered after sleep or unlock, and **Pause shortcuts**. |
-| Notifications | Available | Failed macros, lost Accessibility permission and sync conflicts, without macro text. |
+| Notifications | Available | Failed macros, lost Accessibility permission, sync conflicts and earned achievements, without macro text. |
+| Achievements | Available; not yet verified in a built app | An Achievements page of badges with progress, a Dashboard summary and pooled team milestones, worked out from the usage statistics. |
 | Updates | Available on macOS | Signed updates from GitHub releases with **Check for updates** and **Install automatically**. |
 | Dashboard | Available | Runs, characters typed and most used macros, combined across your computers through the sync folder. |
 | Encrypted statistics and teams | Available | Optionally encrypt the statistics your computers share. A Community page shows your team's counts from an encrypted `team` folder, joined with an invite code. |
 | Menu bar and tray panel | Available on macOS; untested on Windows | Left click for statistics, search and run; right click for the menu. |
-| System tray integration | Available | Native macOS menu bar template (`brand/concepts/keycap-monogram/menubar-template-32.png`) and Windows tray symbol (`brand/concepts/keycap-monogram/symbol-on-dark-32.png`) with `Open Workspace`, `Sync Now`, `Settings...`, and `Quit`, keeping global hotkeys and sync active when the window is hidden. |
+| System tray integration | Available | Native macOS menu bar template (`brand/concepts/keycap-monogram/menubar-template-32.png`) and Windows tray symbol (`brand/concepts/keycap-monogram/tray-windows-32.png`) with `Open Workspace`, `Sync Now`, `Settings...`, and `Quit`, keeping global hotkeys and sync active when the window is hidden. Settings → Appearance can replace the still icon with one of ten animations that play while a macro runs. |
 
 ## Documentation
 
