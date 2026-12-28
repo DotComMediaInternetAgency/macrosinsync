@@ -26,7 +26,7 @@ export function describeUpdate(status: UpdateStatus): string {
     case "checking":
       return "Checking for updates…";
     case "up_to_date":
-      return "You have the latest version.";
+      return status.message ?? "You have the latest version.";
     case "available":
       return `Version ${status.version} is available.`;
     case "downloading":
@@ -118,7 +118,7 @@ export function UpdateBanner({ status }: { status: UpdateStatus | null }) {
   const busy = status.stage === "checking" || status.stage === "downloading";
   return (
     <Notice
-      tone={status.stage === "failed" ? "error" : status.stage === "up_to_date" ? "success" : "info"}
+      tone={status.stage === "failed" ? "error" : status.stage === "up_to_date" && !status.message ? "success" : "info"}
       busy={busy}
       actions={
         busy ? undefined : (

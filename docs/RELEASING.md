@@ -32,4 +32,4 @@ Every bundle build first stops a running MacrosInSync (`scripts/stop-app.mjs`), 
 
 ## How updates reach users
 
-`src-tauri/src/update.rs` checks 20 seconds after launch and every 6 hours (**Check for updates**, default on), and from the tray or Settings. With **Install automatically** (default on) it downloads and verifies in the background. macOS installs in place when no macro is running, then offers a restart. Windows installs when the user presses **Restart now**, because its installer closes the app. Downloads without a valid signature are rejected.
+`src-tauri/src/update.rs` checks 20 seconds after launch and every 6 hours (**Check for updates**, default on), and from the tray or Settings. With **Install automatically** (default on) it downloads and verifies in the background. macOS installs in place when no macro is running, then offers a restart. Windows installs when the user presses **Restart now**, because its installer closes the app. Downloads without a valid signature are rejected. A release that has no build for this computer yet is not reported as an error.

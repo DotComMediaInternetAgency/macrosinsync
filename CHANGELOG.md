@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Checking for updates no longer reports an error while the latest release has no build for this computer yet.
+
 ## [0.1.2] - 2026-12-26
 
 ### Added

@@ -8,10 +8,12 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 const FIRST_CHECK: Duration = Duration::from_secs(20);
 const INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
+const NO_BUILD_YET: &str =
+    "The latest release is not ready for this computer yet. Check again later.";
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -140,6 +142,15 @@ pub async fn check(app: AppHandle, manual: bool) {
             }
         }
         Ok(None) => updates.set(if manual { Stage::UpToDate } else { Stage::Idle }, None),
+        // A release is published one platform at a time, so this computer's
+        // build can be a while behind. That is not a failure.
+        Err(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => {
+            if manual {
+                updates.set(Stage::UpToDate, Some(NO_BUILD_YET.into()));
+            } else {
+                updates.set(Stage::Idle, None);
+            }
+        }
         Err(error) => {
             eprintln!("MacrosInSync: update check failed: {error}");
             if manual {
