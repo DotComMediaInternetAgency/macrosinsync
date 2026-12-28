@@ -21,6 +21,10 @@ It confirms the version, dates the changelog, runs `npm run verify:prebuild`, co
 
 A version changes only after the owner confirms it; a bump is `+0.0.1`.
 
+## Running copies
+
+Every bundle build first stops a running MacrosInSync (`scripts/stop-app.mjs`), on macOS and Windows, and so do both install scripts. A macro that is typing at that moment is cut off.
+
 ## Installing a local build
 
 - macOS: `bash scripts/install-macos.sh "<path to MacrosInSync.app>"`, which replaces `/Applications/MacrosInSync.app` and removes the previous copy once the new one verifies.
