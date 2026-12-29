@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- The Dashboard has **Mine** and **Team** tabs when you are in a team.
+
+### Changed
+
+- Your Dashboard, tray panel and achievements count this computer and your **My devices** group, no longer every computer in the sync folder. **Statistics encryption** is now that group: create it on one computer under Settings → Sync and enter its code on each of your others. **New code** removes computers.
+- Team figures count each day by the member's local date rather than UTC, and show at most four figures in a row.
+
 ### Fixed
 
 - Checking for updates no longer reports an error while the latest release has no build for this computer yet.

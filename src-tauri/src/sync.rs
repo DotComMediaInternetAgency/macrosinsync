@@ -125,6 +125,23 @@ pub fn opens_any_stats(folder: &Path, key: &Key) -> bool {
         .any(|path| read_stats(path, Some(key)).is_some())
 }
 
+/// The other computers in your device group: those whose statistics your key
+/// opens. Entering the key on a computer is what adds it, so a plain file, such
+/// as a teammate's in a shared folder, never counts as yours.
+pub fn group_stats(folder: &Path, own_id: &str, key: Option<&Key>) -> Vec<DeviceStats> {
+    let Some(key) = key else {
+        return Vec::new();
+    };
+    let mut devices = BTreeMap::new();
+    for path in stats_files(folder, SEALED) {
+        if let Some(mut stats) = read_stats(&path, Some(key)).filter(|s| s.device_id != own_id) {
+            crate::stats::fill_totals(&mut stats);
+            devices.insert(stats.device_id.clone(), stats);
+        }
+    }
+    devices.into_values().collect()
+}
+
 /// The other computers' counts, and how many are encrypted with a key this
 /// computer does not have. A file still downloading is left out.
 pub fn other_stats(folder: &Path, own_id: &str, key: Option<&Key>) -> (Vec<DeviceStats>, usize) {
@@ -379,6 +396,29 @@ pub fn reconcile(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_computers_holding_your_key_are_in_your_group() {
+        let folder = std::env::temp_dir().join(format!("mis-group-{}", std::process::id()));
+        let (mine, theirs) = (crate::vault::new_key(), crate::vault::new_key());
+        let computer = |id: &str| crate::stats::DeviceStats {
+            device_id: id.into(),
+            ..Default::default()
+        };
+        for (id, key) in [
+            ("own", Some(&mine)),
+            ("laptop", Some(&mine)),
+            ("teammate", None),
+            ("stranger", Some(&theirs)),
+        ] {
+            super::publish_stats(&folder, &computer(id), key).unwrap();
+        }
+        let group = super::group_stats(&folder, "own", Some(&mine));
+        assert_eq!(group.len(), 1);
+        assert_eq!(group[0].device_id, "laptop");
+        assert!(super::group_stats(&folder, "own", None).is_empty());
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
     use super::*;
 
     #[test]

@@ -19,7 +19,7 @@ import {
 } from "../types";
 import { THEMES, ThemeId } from "../themes";
 import { describeUpdate, UpdateButton } from "./UpdateBanner";
-import { EncryptionCard } from "./Sharing";
+import { DeviceGroupCard } from "./Sharing";
 import { TrayIconPicker } from "./TrayIconPicker";
 
 const PAGES = [
@@ -196,7 +196,7 @@ export function SettingsView({
         </section>
         )}
 
-        {page === "sync" && <EncryptionCard synced={Boolean(syncPath)} />}
+        {page === "sync" && <DeviceGroupCard synced={Boolean(syncPath)} />}
 
         {page === "permissions" && (
         <section className="card-panel" aria-label="Permissions">

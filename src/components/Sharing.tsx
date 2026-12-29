@@ -1,14 +1,8 @@
 import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import {
-  Check,
-  Copy,
-  KeyRound,
-  Lock,
-  LockOpen,
-  X,
-} from "lucide-react";
+import { Check, Copy, KeyRound, Lock, LockOpen, X, RefreshCw } from "lucide-react";
+import { StatsReport } from "../types";
 import { Modal, useDiscardGuard } from "./Modal";
 import { Notice } from "./Notice";
 
@@ -146,18 +140,19 @@ export function CodeModal({ title, detail, code, onClose }: { title: string; det
 }
 
 const STATS_DETAIL =
-  "Enter this key on each of your other computers, under Settings → Sync. Keep it private; it is not a team invite.";
+  "On each of your other computers, open Settings → Sync and choose Add this computer. Anyone with this code counts as you, so keep it private. It is not a team invite.";
 export const TEAM_DETAIL =
   "Send this to the people you want in your team, and share the team folder with them. Anyone with both can see the team's statistics.";
 
-/** Encryption of your own statistics in the sync folder. */
-export function EncryptionCard({ synced }: { synced: boolean }) {
+/** Your own computers, which share one code that also encrypts their statistics. */
+export function DeviceGroupCard({ synced }: { synced: boolean }) {
   const [status, reload] = useSharing();
-  const [dialog, setDialog] = useState<"enter" | "off" | null>(null);
+  const [dialog, setDialog] = useState<"enter" | "off" | "new" | null>(null);
   const [code, setCode] = useState("");
   const [shown, setShown] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const needsKey = status.key_missing || status.locked > 0;
+  const joined = status.encrypted && !status.key_missing;
+  const [report] = useLive<StatsReport>("get_stats", { device_id: "", devices: [] });
 
   const reveal = (command: "enable_stats_encryption" | "show_stats_key") => {
     setError(null);
@@ -172,22 +167,33 @@ export function EncryptionCard({ synced }: { synced: boolean }) {
   };
 
   return (
-    <section className="card-panel" aria-label="Statistics encryption">
-      <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>Statistics encryption</h2>
+    <section className="card-panel" aria-label="My devices">
+      <h2 style={{ margin: "4px 0 8px", fontSize: 18 }}>My devices</h2>
       <p className="dialog-text">
-        Encrypts the usage statistics your computers share, including macro and computer names. Your libraries are not
-        encrypted.{synced ? "" : " It takes effect in the sync folder once one is connected."}
+        The computers that count as yours on the Dashboard, the tray panel and in your achievements. A computer joins
+        only when the group's code is entered on it. The code also encrypts your usage statistics; libraries are not
+        encrypted.{synced ? "" : " Connect a sync folder to see your other computers."}
       </p>
       <p className="dialog-text">
-        <span className={`pill ${status.encrypted && !status.key_missing ? "mint" : ""}`}>
-          {status.encrypted ? (status.key_missing ? "Key needed" : "On") : "Off"}
+        <span className={`pill ${joined ? "mint" : ""}`}>
+          {status.encrypted ? (status.key_missing ? "Code needed" : "In a group") : "This computer only"}
         </span>
       </p>
-      {needsKey && (
+      {joined && (
+        <ul className="member-list">
+          {report.devices.map((d) => (
+            <li key={d.device_id}>
+              {d.device_name}
+              {d.device_id === report.device_id ? " (this computer)" : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+      {(status.key_missing || status.locked > 0) && (
         <Notice tone="warning">
           {status.key_missing
-            ? "The key is no longer on this computer, so nothing is shared until you enter it."
-            : `${status.locked} computer${status.locked === 1 ? " is" : "s are"} encrypted with a key this one does not have.`}
+            ? "The device code is no longer on this computer, so nothing is shared until you enter it."
+            : `${status.locked} computer${status.locked === 1 ? " in the sync folder is" : "s in the sync folder are"} not in your group.`}
         </Notice>
       )}
       {error && (
@@ -199,36 +205,42 @@ export function EncryptionCard({ synced }: { synced: boolean }) {
         {!status.encrypted && (
           <button type="button" className="primary" onClick={() => reveal("enable_stats_encryption")}>
             <Lock size={14} aria-hidden="true" />
-            Turn on
+            Create device group
           </button>
         )}
-        {(!status.encrypted || needsKey) && (
+        {!joined && (
           <button type="button" className="secondary" onClick={() => setDialog("enter")}>
             <KeyRound size={14} aria-hidden="true" />
-            Enter key
+            Add this computer
           </button>
         )}
-        {status.encrypted && !status.key_missing && (
-          <button type="button" className="secondary" onClick={() => reveal("show_stats_key")}>
-            <KeyRound size={14} aria-hidden="true" />
-            Show key
-          </button>
+        {joined && (
+          <>
+            <button type="button" className="secondary" onClick={() => reveal("show_stats_key")}>
+              <KeyRound size={14} aria-hidden="true" />
+              Show code
+            </button>
+            <button type="button" className="secondary" onClick={() => setDialog("new")}>
+              <RefreshCw size={14} aria-hidden="true" />
+              New code
+            </button>
+          </>
         )}
         {status.encrypted && (
           <button type="button" className="secondary" onClick={() => setDialog("off")}>
             <LockOpen size={14} aria-hidden="true" />
-            Turn off
+            Leave group
           </button>
         )}
       </div>
 
       {shown && (
-        <CodeModal title="Your statistics key" detail={STATS_DETAIL} code={shown} onClose={() => setShown(null)} />
+        <CodeModal title="Your device code" detail={STATS_DETAIL} code={shown} onClose={() => setShown(null)} />
       )}
       {dialog === "enter" && (
         <ActionModal
-          title="Enter your statistics key"
-          submit="Use key"
+          title="Add this computer to my devices"
+          submit="Add"
           icon={<KeyRound size={14} aria-hidden="true" />}
           disabled={!code.trim()}
           dirty={Boolean(code.trim())}
@@ -240,15 +252,33 @@ export function EncryptionCard({ synced }: { synced: boolean }) {
           }}
         >
           <label className="field">
-            <span>Key from your other computer</span>
+            <span>Code from your other computer</span>
             <input autoFocus value={code} onChange={(event) => setCode(event.target.value)} placeholder="mis-stats-…" />
           </label>
         </ActionModal>
       )}
+      {dialog === "new" && (
+        <ActionModal
+          title="Make a new code?"
+          submit="New code"
+          icon={<RefreshCw size={14} aria-hidden="true" />}
+          onClose={close}
+          onSubmit={async () => {
+            setShown(await invoke<string>("new_stats_key"));
+            reload();
+            close();
+          }}
+        >
+          <p className="dialog-text">
+            Use this to remove a computer. Every other computer stops counting as yours until you enter the new code on
+            it.
+          </p>
+        </ActionModal>
+      )}
       {dialog === "off" && (
         <ActionModal
-          title="Turn off encryption?"
-          submit="Turn off"
+          title="Leave your device group?"
+          submit="Leave"
           icon={<LockOpen size={14} aria-hidden="true" />}
           onClose={close}
           onSubmit={async () => {
@@ -258,7 +288,7 @@ export function EncryptionCard({ synced }: { synced: boolean }) {
           }}
         >
           <p className="dialog-text">
-            This computer's statistics are written to the sync folder unencrypted again. Your history is kept.
+            This computer stops counting your other computers, and they stop counting it. Its statistics are written to the sync folder unencrypted again. Your history is kept.
           </p>
         </ActionModal>
       )}

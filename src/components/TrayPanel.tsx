@@ -102,7 +102,7 @@ export function TrayPanel() {
       <div className="segmented" role="group" aria-label="Which computers">
         <button type="button" aria-pressed={everywhere} onClick={() => setEverywhere(true)}>
           <MonitorSmartphone size={14} aria-hidden="true" />
-          All computers
+          My devices
         </button>
         <button type="button" aria-pressed={!everywhere} onClick={() => setEverywhere(false)}>
           <Monitor size={14} aria-hidden="true" />

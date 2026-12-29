@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::model::now_millis;
 use crate::stats::DeviceStats;
+use crate::team::local_day;
 use crate::team::Member;
 use crate::{notify, sharing, sync, AppState};
 
@@ -19,7 +20,6 @@ mod catalog;
 
 const HOUR_SECS: i64 = 3_600;
 const DAY_SECS: i64 = 86_400;
-const DAY_MS: u64 = 86_400_000;
 /// The Dashboard's "time saved" estimate: 200 characters a minute.
 const CHARS_PER_HOUR: u64 = 200 * 60;
 
@@ -668,7 +668,7 @@ impl Record {
     }
 }
 
-/// This computer's counts and those your others have shared.
+/// This computer's counts and those of your device group.
 fn devices(state: &AppState) -> Vec<DeviceStats> {
     let Ok(own) = state.stats.lock().map(|stats| stats.clone()) else {
         return Vec::new();
@@ -676,7 +676,7 @@ fn devices(state: &AppState) -> Vec<DeviceStats> {
     let folder = state.sync_path.lock().ok().and_then(|path| path.clone());
     let key = state.sharing.stats_key();
     let mut devices = folder.map_or_else(Vec::new, |folder| {
-        sync::other_stats(&folder, &own.device_id, key.as_ref()).0
+        sync::group_stats(&folder, &own.device_id, key.as_ref())
     });
     devices.push(own);
     devices
@@ -709,8 +709,15 @@ fn check(app: &AppHandle, own_run: bool) {
     let mut mine = personal(&devices(&state), state.driver.utc_offset_secs());
     built(&state, &mut mine);
     let now = now_millis();
-    let shared = sharing::team_members(&state)
-        .map(|(id, members)| (id, team(&without_ids(members), now / DAY_MS)));
+    let shared = sharing::team_members(&state).map(|(id, members)| {
+        (
+            id,
+            team(
+                &without_ids(members),
+                local_day(now / 1_000, state.driver.utc_offset_secs()),
+            ),
+        )
+    });
 
     let announcements = {
         let Ok(mut record) = state.achievements.lock() else {
@@ -903,7 +910,10 @@ pub async fn get_achievements(state: State<'_, AppState>) -> Result<Report, Stri
                 .as_ref()
                 .filter(|team| team.id == id)
                 .map(|team| &team.unlocked);
-            let progress = team(&without_ids(members), now_millis() / DAY_MS);
+            let progress = team(
+                &without_ids(members),
+                local_day(now_millis() / 1_000, offset),
+            );
             items(TEAM.iter(), &progress, unlocked)
         }),
         style,

@@ -64,6 +64,7 @@ export interface StatsReport {
   devices: {
     device_id: string;
     device_name: string;
+    updated_at_ms: number;
     hours: Record<string, Record<string, UsageCount>>;
     names: Record<string, string>;
     totals?: Record<string, UsageCount>;

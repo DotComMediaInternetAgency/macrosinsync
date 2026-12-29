@@ -6,6 +6,7 @@ import {
   Award,
   BarChart3,
   Check,
+  Clock,
   KeyRound,
   LogIn,
   LogOut,
@@ -18,7 +19,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { Bars, Range } from "./DashboardView";
+import { Bars, Range, timeSaved } from "./DashboardView";
 import { ActionModal, CodeModal, SharingStatus, TEAM_DETAIL, useLive } from "./Sharing";
 import { Notice } from "./Notice";
 import { TeamAchievements } from "./Achievements";
@@ -76,7 +77,8 @@ function people(entries: TeamEntry[]) {
 
 /** Counts over the last `days`, for one person or the whole team. */
 function totals(entries: TeamEntry[], days: number) {
-  const today = Math.floor(Date.now() / DAY_MS);
+  const now = new Date();
+  const today = Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / DAY_MS);
   const daily = Array.from({ length: days }, (_, index) => ({ day: today - (days - 1 - index), runs: 0 }));
   const macros = new Map<string, number>();
   let runs = 0;
@@ -101,7 +103,7 @@ function totals(entries: TeamEntry[], days: number) {
   return { daily, runs, chars, failures, macros: top };
 }
 
-function Tiles({ rows }: { rows: (readonly [string, number, typeof Zap])[] }) {
+function Tiles({ rows }: { rows: (readonly [string, number | string, typeof Zap])[] }) {
   return (
     <div className="stat-tiles">
       {rows.map(([label, value, Icon]) => (
@@ -143,6 +145,54 @@ function DailyRuns({ daily }: { daily: { day: number; runs: number }[] }) {
       </div>
     </section>
   );
+}
+
+const label = (m: { name: string; you: boolean }) => (m.you ? `${m.name} (you)` : m.name);
+
+function ranked(entries: TeamEntry[], days: number) {
+  return people(entries)
+    .map((person) => ({ ...person, ...totals(person.computers, days) }))
+    .sort((a, b) => b.runs - a.runs);
+}
+
+/** The whole team's figures, on Community and on the Dashboard's Team tab. */
+function TeamOverview({ entries, days }: { entries: TeamEntry[]; days: Range }) {
+  const members = ranked(entries, days);
+  const all = totals(entries, days);
+  return (
+    <>
+      <Tiles
+        rows={[
+          ["Team runs", all.runs, Zap],
+          ["Characters typed", all.chars, Type],
+          ["Time saved (estimate)", timeSaved(all.chars), Clock],
+          ["Failed runs", all.failures, AlertTriangle],
+        ]}
+      />
+      <DailyRuns daily={all.daily} />
+      <div className="stat-pair">
+        <section className="card-panel" aria-label="Runs by member">
+          <h2 className="panel-title">Runs by member · {members.length}</h2>
+          <Bars
+            rows={members.map((m) => ({ label: label(m), value: m.runs }))}
+            unit="runs"
+            empty="No one has shared statistics yet."
+          />
+        </section>
+        {all.macros.length > 0 && (
+          <section className="card-panel" aria-label="Team's most used macros">
+            <h2 className="panel-title">Most used macros</h2>
+            <Bars rows={all.macros} unit="runs" empty="" />
+          </section>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function TeamTotals({ days }: { days: Range }) {
+  const [report] = useLive<TeamReport>("get_team", { entries: [], locked: 0 });
+  return <TeamOverview entries={report.entries} days={days} />;
 }
 
 interface CommunityProps {
@@ -200,12 +250,8 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
     close();
   };
 
-  const members = people(report.entries)
-    .map((person) => ({ ...person, ...totals(person.computers, days) }))
-    .sort((a, b) => b.runs - a.runs);
-  const all = totals(report.entries, days);
+  const members = ranked(report.entries, days);
   const person = members.find((m) => m.key === selected);
-  const label = (m: { name: string; you: boolean }) => (m.you ? `${m.name} (you)` : m.name);
   const canRemove = (m: { you: boolean }) => Boolean(team?.creator) && !m.you;
 
   const newDetails = Boolean(teamName || code || shareNames) || name !== status.default_name;
@@ -291,34 +337,7 @@ export function CommunityView({ status, reloadStatus, synced, days, dialog, onDi
             </Notice>
           )}
 
-          {page === "overview" && (
-            <>
-              <Tiles
-                rows={[
-                  ["Team runs", all.runs, Zap],
-                  ["Characters typed", all.chars, Type],
-                  ["Members", members.length, Users],
-                ]}
-              />
-              <DailyRuns daily={all.daily} />
-              <div className="stat-pair">
-                <section className="card-panel" aria-label="Runs by member">
-                  <h2 className="panel-title">Runs by member</h2>
-                  <Bars
-                    rows={members.map((m) => ({ label: label(m), value: m.runs }))}
-                    unit="runs"
-                    empty="No one has shared statistics yet."
-                  />
-                </section>
-                {all.macros.length > 0 && (
-                  <section className="card-panel" aria-label="Team's most used macros">
-                    <h2 className="panel-title">Most used macros</h2>
-                    <Bars rows={all.macros} unit="runs" empty="" />
-                  </section>
-                )}
-              </div>
-            </>
-          )}
+          {page === "overview" && <TeamOverview entries={report.entries} days={days} />}
 
           {page === "members" && !person && (
             <section className="card-panel" aria-label="Team members">

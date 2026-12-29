@@ -33,7 +33,7 @@ MacrosInSync is a Tauri desktop application for macOS and Windows. It stores ver
 | Notifications | Available | Failed macros, lost Accessibility permission, sync conflicts and earned achievements, without macro text. |
 | Achievements | Available; not yet verified in a built app | An Achievements page of badges with progress, a Dashboard summary and pooled team milestones, worked out from the usage statistics. |
 | Updates | Available on macOS | Signed updates from GitHub releases with **Check for updates** and **Install automatically**. |
-| Dashboard | Available | Runs, characters typed and most used macros, combined across your computers through the sync folder. |
+| Dashboard | Available | Runs, characters typed and most used macros, for this computer and your **My devices** group. In a team, a **Team** tab shows the team's totals. |
 | Encrypted statistics and teams | Available | Optionally encrypt the statistics your computers share. A Community page shows your team's counts from an encrypted `team` folder, joined with an invite code. |
 | Menu bar and tray panel | Available on macOS; untested on Windows | Left click for statistics, search and run; right click for the menu. |
 | System tray integration | Available | Native macOS menu bar template (`brand/concepts/keycap-monogram/menubar-template-32.png`) and Windows tray symbol (`brand/concepts/keycap-monogram/tray-windows-32.png`) with `Open Workspace`, `Sync Now`, `Settings...`, and `Quit`, keeping global hotkeys and sync active when the window is hidden. Settings → Appearance can replace the still icon with one of ten animations that play while a macro runs. |

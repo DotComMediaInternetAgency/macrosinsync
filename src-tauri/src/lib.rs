@@ -1412,7 +1412,7 @@ async fn get_stats(state: State<'_, AppState>) -> Result<StatsReport, String> {
     let folder = state.sync_path.lock().map_err(|e| e.to_string())?.clone();
     let key = state.sharing.stats_key();
     let mut devices = folder.map_or_else(Vec::new, |f| {
-        sync::other_stats(&f, &own.device_id, key.as_ref()).0
+        sync::group_stats(&f, &own.device_id, key.as_ref())
     });
     let device_id = own.device_id.clone();
     devices.insert(0, own);
@@ -2419,6 +2419,7 @@ pub fn run() {
             set_notifications_enabled,
             set_achievement_notifications,
             set_theme,
+            sharing::new_stats_key,
             set_tray_icon,
             set_update_settings,
             get_update_status,

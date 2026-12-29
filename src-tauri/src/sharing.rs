@@ -17,7 +17,7 @@ use crate::{keystore, sync, team, AppState};
 const STATS_ACCOUNT: &str = "statistics-key";
 const TEAM_ACCOUNT: &str = "team-key";
 const TEAM_DIR: &str = "team";
-const KEY_MISSING: &str = "The key is no longer on this computer. Enter it again.";
+const KEY_MISSING: &str = "The device code is no longer on this computer. Enter it again.";
 
 #[derive(Clone, Serialize, Deserialize)]
 struct Membership {
@@ -161,7 +161,12 @@ pub fn publish(state: &AppState, stats: &DeviceStats) {
             InfoState::Locked => false,
         };
         if membership.folder.is_dir() && welcome {
-            let mut member = team::summary(stats, &membership.name, membership.share_names);
+            let mut member = team::summary(
+                stats,
+                &membership.name,
+                membership.share_names,
+                state.driver.utc_offset_secs(),
+            );
             member.joined_day = membership.joined_day;
             if let Err(error) =
                 team::publish(&membership.folder, &membership.file_id, &key, &member)
@@ -292,7 +297,9 @@ fn use_stats_key(state: &AppState, app: &AppHandle, key: Key) -> Result<(), Stri
     let mut config = state.sharing.config();
     config.encrypt_stats = true;
     state.sharing.save(&state.root, config)?;
-    republish(state, app)
+    republish(state, app)?;
+    crate::achievements::check_later(app, false);
+    Ok(())
 }
 
 /// Returns the key to enter on your other computers.
@@ -302,7 +309,10 @@ pub fn enable_stats_encryption(
     state: State<'_, AppState>,
 ) -> Result<String, String> {
     if sync_folder_of(&state).is_some_and(|folder| sync::has_encrypted_stats(&folder)) {
-        return Err("Another computer already encrypts statistics. Enter its key instead.".into());
+        return Err(
+            "Your sync folder already has a device group. Add this computer with its code instead."
+                .into(),
+        );
     }
     let key = vault::new_key();
     use_stats_key(&state, &app, key)?;
@@ -319,9 +329,18 @@ pub fn enter_stats_key(
     if sync_folder_of(&state).is_some_and(|folder| {
         sync::has_encrypted_stats(&folder) && !sync::opens_any_stats(&folder, &key)
     }) {
-        return Err("That key does not open the statistics in your sync folder.".into());
+        return Err("That code does not match any device group in your sync folder.".into());
     }
     use_stats_key(&state, &app, key)
+}
+
+/// Starts the device group over with a new code, which leaves out every
+/// computer until it enters that code.
+#[tauri::command]
+pub fn new_stats_key(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+    let key = vault::new_key();
+    use_stats_key(&state, &app, key)?;
+    Ok(vault::to_code(vault::STATS_CODE, &key))
 }
 
 #[tauri::command]
@@ -402,7 +421,10 @@ fn join(
         name,
         share_names,
         creator,
-        joined_day: crate::model::now_millis() / 86_400_000,
+        joined_day: team::local_day(
+            crate::model::now_millis() / 1_000,
+            state.driver.utc_offset_secs(),
+        ),
     });
     state.sharing.save(&state.root, config)?;
     republish(state, app)

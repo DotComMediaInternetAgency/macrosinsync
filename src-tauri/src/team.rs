@@ -93,15 +93,21 @@ pub struct Member {
     pub updated_at_ms: u64,
     /// Team achievements count from this day; 0 counts everything.
     pub joined_day: u64,
-    /// Days since the Unix epoch. Hours would show when someone works.
+    /// Days since the Unix epoch on the member's own calendar. Hours would show
+    /// when someone works.
     pub days: BTreeMap<u64, Day>,
 }
 
+/// The day, counted since the Unix epoch, on a clock `utc_offset` ahead of UTC.
+pub fn local_day(seconds: u64, utc_offset: i64) -> u64 {
+    (seconds as i64 + utc_offset).div_euclid(86_400).max(0) as u64
+}
+
 /// What this computer tells the team.
-pub fn summary(stats: &DeviceStats, name: &str, share_names: bool) -> Member {
+pub fn summary(stats: &DeviceStats, name: &str, share_names: bool, utc_offset: i64) -> Member {
     let mut days: BTreeMap<u64, Day> = BTreeMap::new();
     for (hour, counts) in &stats.hours {
-        let day = days.entry(hour / 24).or_default();
+        let day = days.entry(local_day(hour * 3_600, utc_offset)).or_default();
         for (id, count) in counts {
             day.runs += count.runs;
             day.failures += count.failures;
@@ -219,17 +225,21 @@ mod tests {
         stats.record(&m, true, 90_000_000);
         let key = vault::new_key();
 
-        let private = summary(&stats, "Sam", false);
+        let private = summary(&stats, "Sam", false, 0);
         assert!(private.days.values().all(|day| day.macros.is_empty()));
         publish(&folder, "one", &key, &private).unwrap();
         let written = fs::read(file(&folder, "one")).unwrap();
         publish(&folder, "one", &key, &private).unwrap();
         assert_eq!(fs::read(file(&folder, "one")).unwrap(), written);
 
-        publish(&folder, "one", &key, &summary(&stats, "Sam", true)).unwrap();
+        publish(&folder, "one", &key, &summary(&stats, "Sam", true, 0)).unwrap();
         let (members, locked) = read(&folder, &key);
         assert_eq!(locked, 0);
         assert_eq!(members[0].1.days[&1].macros["Client greeting"], 1);
+        // 90,000,000 is in hour 25 of the epoch: day 1 in UTC, day 0 five hours west.
+        assert!(summary(&stats, "Sam", false, -5 * 3_600)
+            .days
+            .contains_key(&0));
 
         assert_eq!(read(&folder, &vault::new_key()).1, 1);
         leave(&folder, "one").unwrap();

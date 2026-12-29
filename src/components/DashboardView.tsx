@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { AlertTriangle, Calendar, CalendarDays, CalendarRange, Clock, Type, Zap } from "lucide-react";
+import { AlertTriangle, Calendar, CalendarDays, CalendarRange, Clock, Type, User, Users, Zap } from "lucide-react";
 import { LibraryInfo, StatsReport } from "../types";
 import { AchievementsCard } from "./Achievements";
+import { TeamTotals } from "./Community";
 
 const RANGES = [7, 30, 90] as const;
 const RANGE_ICONS = { 7: CalendarDays, 30: CalendarRange, 90: Calendar };
@@ -22,6 +23,11 @@ function dayKey(date: Date) {
 
 function shortDay(date: Date) {
   return date.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+export function timeSaved(chars: number) {
+  const minutes = Math.round(chars / CHARS_PER_MINUTE);
+  return minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`;
 }
 
 /** Totals the hourly counts of every computer over the last `days` local days. */
@@ -105,9 +111,32 @@ interface DashboardProps {
   synced: boolean;
   days: Range;
   onOpenAchievements: () => void;
+  inTeam: boolean;
 }
 
-export function DashboardView({ libraries, synced, days, onOpenAchievements }: DashboardProps) {
+export function DashboardView(props: DashboardProps) {
+  const [scope, setScope] = useState<"mine" | "team">("mine");
+  const team = props.inTeam && scope === "team";
+  return (
+    <div className="stats">
+      {props.inTeam && (
+        <div className="segmented" role="group" aria-label="Whose statistics">
+          <button type="button" aria-pressed={!team} onClick={() => setScope("mine")}>
+            <User size={14} aria-hidden="true" />
+            Mine
+          </button>
+          <button type="button" aria-pressed={team} onClick={() => setScope("team")}>
+            <Users size={14} aria-hidden="true" />
+            Team
+          </button>
+        </div>
+      )}
+      {team ? <TeamTotals days={props.days} /> : <MyTotals {...props} />}
+    </div>
+  );
+}
+
+function MyTotals({ libraries, synced, days, onOpenAchievements }: DashboardProps) {
   const [report, setReport] = useState<StatsReport>({ device_id: "", devices: [] });
   const [hover, setHover] = useState<number | null>(null);
 
@@ -128,7 +157,6 @@ export function DashboardView({ libraries, synced, days, onOpenAchievements }: D
 
   const summary = summarize(report, days);
   const max = Math.max(1, ...summary.daily.map((day) => day.runs));
-  const minutes = Math.round(summary.chars / CHARS_PER_MINUTE);
 
   const made = new Map<string, number>();
   for (const library of libraries) {
@@ -142,13 +170,13 @@ export function DashboardView({ libraries, synced, days, onOpenAchievements }: D
   const hovered = hover === null ? null : summary.daily[hover];
 
   return (
-    <div className="stats">
+    <>
       <div className="stat-tiles">
         {(
           [
             ["Macro runs", summary.runs.toLocaleString(), Zap],
             ["Characters typed", summary.chars.toLocaleString(), Type],
-            ["Time saved (estimate)", minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`, Clock],
+            ["Time saved (estimate)", timeSaved(summary.chars), Clock],
             ["Failed runs", summary.failures.toLocaleString(), AlertTriangle],
           ] as const
         ).map(([label, value, Icon]) => (
@@ -241,9 +269,9 @@ export function DashboardView({ libraries, synced, days, onOpenAchievements }: D
 
       <p className="chart-empty">
         {synced
-          ? "Counts from your computers are shared through the sync folder. Macro text is never recorded."
+          ? "Your other computers count once they join this one under Settings → Sync → My devices. Macro text is never recorded."
           : "Connect a sync folder to include your other computers. Macro text is never recorded."}
       </p>
-    </div>
+    </>
   );
 }

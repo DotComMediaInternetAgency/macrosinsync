@@ -497,6 +497,7 @@ export default function App() {
               libraries={snapshot.libraries}
               synced={Boolean(snapshot.sync_path)}
               onOpenAchievements={() => setTab("Achievements")}
+              inTeam={Boolean(sharing.team)}
             />
           )}
 
